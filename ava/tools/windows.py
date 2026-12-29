@@ -5,17 +5,18 @@ import time
 import winreg
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import psutil
 import pythoncom
 import win32con as wc
 import win32gui
 import win32process
+from pydantic import Field
 
 from ..intents import app_name
-from ..permissions import normal
-from ..registry import Failure, Text
+from ..permissions import normal, sensitive
+from ..registry import Evidence, Failure, Text
 from . import apps
 
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
@@ -87,7 +88,7 @@ def gpu():
 def install(reg):
     @reg.tool()
     def ouvrir_application(nom: Text):
-        """Lancer une application installée par son nom, sans arguments."""
+        """Lancer ou restaurer une application par son nom exact. Si incertain, consulter applications avant. Aucun chemin ou argument."""
         pythoncom.CoInitialize()
         try:
             return apps.launch(nom, reg.checkpoint)
@@ -95,15 +96,31 @@ def install(reg):
             pythoncom.CoUninitialize()
 
     @reg.tool(private=True)
-    def applications(installees: bool = False):
-        """Lister les programmes ouverts ou installés."""
+    def applications(
+        installees: bool = False,
+        filtre: Annotated[str, Field(max_length=60)] = "",
+        page: Annotated[int, Field(ge=1, le=500)] = 1,
+    ):
+        """Lister les programmes ouverts (par défaut) ou installés (installees=true). Filtre partiel facultatif. Pages de 30 noms dès 1. Utiliser avant de cibler une application inconnue."""
         if installees:
             pythoncom.CoInitialize()
             try:
-                return ", ".join(sorted({v.title for v in apps.catalog(refresh=True).values()}))
+                names = {
+                    v.title
+                    for v in apps.catalog(refresh=True).values()
+                    if not apps.DENY.search(normal(v.title + " " + v.target))
+                }
             finally:
                 pythoncom.CoUninitialize()
-        return ", ".join(sorted(set(x[1] for x in windows()))) or "Aucune fenêtre."
+        else:
+            names = {x[1] for x in windows()}
+        names = sorted(n for n in names if normal(filtre) in normal(n) and not sensitive(n))
+        offset = (page - 1) * 30
+        shown = [n[:80] for n in names[offset : offset + 30]]
+        return Evidence(
+            ", ".join(names) or "Aucune application trouvée.",
+            {"noms": shown, "total": len(names), "suite": offset + 30 < len(names)},
+        )
 
     @reg.tool()
     def fenetre(nom: Text, action: Literal["activer", "minimiser", "maximiser"]):

@@ -45,7 +45,7 @@ def install(reg):
 
     @reg.tool(parallel=True)
     def convertir(valeur: float, source: Text, cible: Text):
-        """Convertir une quantité entre unités SI ou anglaises, ex. km, mi, degC."""
+        """Convertir une quantité physique. Utiliser les symboles Pint pour source et cible (km, m, s, min, h, kg, degC)."""
         if not all(re.fullmatch(r"[a-zA-Z0-9°/ ]{1,25}", s) for s in (source, cible)):
             raise Failure("Unité non reconnue.")
         import pint

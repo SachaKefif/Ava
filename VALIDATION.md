@@ -1,6 +1,6 @@
 # Validation locale d’Ava
 
-Version française avec démarrage à la connexion. Voir aussi [l’audit du routage](AUDIT.md).
+Les chiffres ci-dessous documentent la version française antérieure. Pour le moteur actuel, consulter [la validation de l’agent Windows](evaluation/README.md). Voir aussi [l’audit du routage](AUDIT.md).
 
 Mesures du 29 décembre 2026 sur ce PC Windows 11 x64 avec Python 3.11.0, Ryzen 7 7435HS et GeForce RTX 4060 Laptop GPU. Les résultats sont des observations de développement sur un ordinateur en cours d’utilisation, sans protocole de laboratoire.
 

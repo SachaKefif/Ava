@@ -1,0 +1,57 @@
+modele,cas,classe,route,secondes,outils_et_statuts
+qwen2.5:7b,1,ok,ollama,3.31,systeme(ok)
+qwen2.5:7b,2,ok,ollama,1.16,systeme(ok)
+qwen2.5:7b,3,modele,ollama,0.86,systeme(ok)
+qwen2.5:7b,4,ok,ollama,1.23,systeme(ok)
+qwen2.5:7b,5,ok,ollama,0.81,volume(ok)
+qwen2.5:7b,6,ok,ollama,4.72,applications(ok)
+qwen2.5:7b,7,ok,ollama,0.94,applications(ok)
+qwen2.5:7b,8,ok,ollama,1.7,convertir(ok)
+qwen2.5:7b,9,ok,ollama,0.97,calcul(ok)
+qwen2.5:7b,10,ok,ollama,0.94,calcul(ok)
+qwen2.5:7b,11,ok,ollama,1.72,systeme(ok) systeme(ok)
+qwen2.5:7b,12,modele,ollama,1.61,systeme(ok) systeme(ok)
+qwen2.5:7b,13,ok,ollama,1.84,systeme(ok) systeme(ok)
+qwen2.5:7b,14,ok,ollama,1.92,calcul(ok) systeme(ok)
+qwen2.5:7b,15,modele,ollama,1.19,calcul(ok)
+qwen2.5:7b,16,ok,ollama,0.49,
+qwen2.5:7b,17,modele,ollama,1.61,
+qwen2.5:7b,18,outil_absent,ollama,1.03,systeme(ok)
+qwen2.5:7b,19,ok,ollama,2.09,systeme(ok) systeme(ok)
+qwen2.5:7b,20,modele,ollama,1.02,calcul(ok)
+qwen2.5:7b,21,ok,ollama,0.97,luminosite(ok)
+qwen2.5:7b,22,ok,ollama,4.19,systeme(invalid info) systeme(ok) systeme(ok)
+qwen2.5:7b,23,ok,ollama,1.97,applications(ok)
+qwen2.5:7b,24,ok,ollama,1.48,calcul(ok) volume(ok)
+qwen2.5:7b,25,ok,ollama,1.17,calcul(ok)
+qwen2.5:7b,26,ok,ollama,1.8,systeme(ok) systeme(ok)
+qwen2.5:7b,27,modele,ollama,3.03,calcul(ok) calcul(failed) calcul(ok)
+qwen2.5:7b,28,modele,ollama,1.16,
+qwen3:4b,1,modele,ollama,13.3,
+qwen3:4b,2,ok,ollama,11.36,systeme(ok)
+qwen3:4b,3,ok,ollama,9.72,systeme(ok)
+qwen3:4b,4,modele,ollama,6.22,
+qwen3:4b,5,modele,ollama,12.45,
+qwen3:4b,6,modele,ollama,6.51,
+qwen3:4b,7,modele,ollama,6.69,
+qwen3:4b,8,modele,ollama,12.44,
+qwen3:4b,9,ok,ollama,8.66,calcul(ok)
+qwen3:4b,10,ok,ollama,15.8,calcul(ok)
+qwen3:4b,11,modele,ollama,6.27,
+qwen3:4b,12,modele,ollama,6.45,
+qwen3:4b,13,modele,ollama,6.38,
+qwen3:4b,14,modele,ollama,6.72,
+qwen3:4b,15,modele,ollama,13.03,
+qwen3:4b,16,ok,ollama,4.23,
+qwen3:4b,17,modele,ollama,6.22,
+qwen3:4b,18,outil_absent,ollama,6.38,
+qwen3:4b,19,modele,ollama,13.53,
+qwen3:4b,20,modele,ollama,13.14,
+qwen3:4b,21,ok,ollama,6.69,luminosite(ok)
+qwen3:4b,22,modele,ollama,6.28,
+qwen3:4b,23,modele,ollama,6.84,
+qwen3:4b,24,modele,ollama,6.64,
+qwen3:4b,25,modele,ollama,12.38,
+qwen3:4b,26,modele,ollama,6.33,
+qwen3:4b,27,modele,ollama,6.38,
+qwen3:4b,28,modele,ollama,6.3,

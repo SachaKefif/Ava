@@ -32,7 +32,11 @@ def route(text, bookmarks):
         return Route("empty", [], t)
     if _UNSUPPORTED.match(t) and not text.casefold().startswith("résume"):
         return Route("unsupported", [], t)
-    if negated(t) and not re.match(r"(souviens|retiens|memorise|rappelle)", t):
+    if (
+        negated(t)
+        and re.match(r"^(?:ne |n\x27|jamais |pas |annule(?: la commande| tout)?$)", t)
+        and not re.match(r"(souviens|retiens|memorise|rappelle)", t)
+    ):
         return Route("negative", [], t)
     candidates = direct(text)
     for call in candidates:

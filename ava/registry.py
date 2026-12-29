@@ -27,6 +27,14 @@ class Call(BaseModel):
 
 
 @dataclass
+class Evidence:
+    """Only deliberately bounded, typed observations may cross the model boundary."""
+
+    text: str
+    data: dict
+
+
+@dataclass
 class Result:
     name: str
     ok: bool
@@ -35,10 +43,28 @@ class Result:
     ms: float = 0
     private: bool = False
 
+    data: dict | None = None
+
     def observation(self):
-        # Only outputs built from numeric and predefined fields can enter a prompt.
+
         data = {"ok": self.ok, "status": self.code}
-        if self.ok and self.name in {"volume", "luminosite", "calcul", "convertir", "rappel"}:
+        if self.data is not None:
+            data["donnees"] = self.data
+        if self.ok and self.name == "chercher_fichiers":
+            data["nombre"] = len(self.text.splitlines())
+            data["premier"] = "@premier"
+        if not self.ok:
+            data["consigne"] = {
+                "denied": "Refus définitif. Arrêter.",
+                "timeout": "Résultat inconnu. Ne pas répéter.",
+                "unknown": "Choisir un nom parmi les outils disponibles.",
+                "error": "Échec technique. Aucun succès confirmé.",
+            }.get(self.code, "Vérifier le schéma et corriger les paramètres ou demander une précision.")
+            if self.name == "ouvrir_application" and self.code == "failed":
+                data["consigne"] = (
+                    "Chercher le vrai nom avec applications(installees=true). Ne pas deviner."
+                )
+        if self.ok and self.name in {"volume", "luminosite", "calcul", "convertir"}:
             data["valeur"] = self.text[:150]
         if self.ok and self.name == "systeme":
             import re
@@ -125,28 +151,38 @@ class Registry:
             raise Failure("Outil inconnu.")
         return self.tools[call.name].schema.model_validate(call.arguments).model_dump()
 
-    def execute(self, call, request, cancel, routine=False):
+    def execute(self, call, request, cancel, routine=False, scope=None):
         name = call.name
         started = time.perf_counter()
         try:
             if cancel.is_set():
                 raise Cancelled()
+            if name not in self.tools:
+                return Result(name, False, "Outil inconnu.", "unknown", private=True)
+            scope = {} if scope is None else scope
             args = self.validate(call)
             tool = self.tools[name]
-            self.policy.authorize(name, args, request, routine)
+            preview = args
+            if name == "agir_controle":
+                from .tools.accessibility import describe
+
+                preview = describe(scope, args)
+            self.policy.authorize(name, preview, request, routine, observed=bool(scope.get("external")))
             timeout = self.policy.cfg.tool_timeout
 
             def invoke():
+                self.local.scope = scope
                 self.local.cancel = cancel
                 self.local.end = time.monotonic() + timeout
                 self.checkpoint()
                 msg = tool.fn(**args)
                 if not msg:
                     raise Failure("Résultat non confirmé.")
-                return str(msg)
+                return msg if isinstance(msg, Evidence) else Evidence(str(msg), {})
 
             started = time.perf_counter()
-            result = Result(name, True, bounded(invoke, timeout, cancel), private=tool.private)
+            evidence = bounded(invoke, timeout, cancel)
+            result = Result(name, True, evidence.text, private=tool.private, data=evidence.data or None)
         except Cancelled:
             raise
         except ValidationError as e:
@@ -155,7 +191,28 @@ class Registry:
                 for err in e.errors()
                 if err["loc"] and str(err["loc"][0]) in self.tools[name].schema.model_fields
             )
-            result = Result(name, False, "Paramètres invalides : " + fields, "invalid " + fields)
+            errors = [
+                {
+                    "champ": str(e["loc"][0])
+                    if e["loc"] and e["loc"][0] in self.tools[name].schema.model_fields
+                    else "inconnu",
+                    "erreur": e["type"],
+                }
+                for e in e.errors()[:5]
+            ]
+            schema = self.tools[name].schema.model_json_schema()["properties"]
+            for error in errors:
+                field = schema.get(error["champ"], {})
+                error["attendu"] = {
+                    k: field[k] for k in ("enum", "type", "minimum", "maximum") if k in field
+                }
+            result = Result(
+                name,
+                False,
+                "Paramètres invalides : " + fields,
+                "invalid " + fields,
+                data={"erreurs": errors},
+            )
         except PermissionError as e:
             result = Result(name, False, str(e) if not e.errno else "Accès refusé.", "denied")
         except TimeoutError:

@@ -39,7 +39,7 @@ EXECUTABLES = {
     "explorateur de fichiers": "explorer.exe",
 }
 DENY = re.compile(
-    r"powershell|pwsh|cmd\.exe|terminal|invite de commandes|regedit|uninstall|desinstall|command prompt|wscript|cscript|mshta|rundll32|installer|administrateur|script host"
+    r"powershell|pwsh|cmd\.exe|terminal|python|msbuild|bash|console|wsl\.exe|node\.js|registre|shell|autohotkey|rscript|command line|invite de commandes|regedit|uninstall|desinstall|command prompt|wscript|cscript|mshta|rundll32|installer|administrateur|script host"
 )
 _lock = threading.Lock()
 _catalog = {}
@@ -240,3 +240,18 @@ def launch(name, checkpoint):
             if handle:
                 return show_existing(handle, item.title)
     return "Lancement demandé pour " + item.title + "."
+
+
+def available(name):
+    """Confirm a direct launch slot against the current Windows catalog."""
+    import pythoncom
+
+    pythoncom.CoInitialize()
+    try:
+        try:
+            resolve(name)
+            return True
+        except (Failure, PermissionError):
+            return False
+    finally:
+        pythoncom.CoUninitialize()

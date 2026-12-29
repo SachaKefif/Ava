@@ -1,15 +1,16 @@
 """Endpoint policy and stream lifecycle regression tests (no physical mic needed)."""
 
+import sys
+import time
 from contextlib import contextmanager
 from threading import Event
 from types import SimpleNamespace
-import sys
-import time
 
 import numpy as np
 import pytest
 
-from ava.audio import devices, input as capture
+from ava.audio import devices
+from ava.audio import input as capture
 from ava.audio.devices import Endpoint, choose_mic, describe
 from ava.config import Settings
 from ava.registry import Failure
@@ -215,6 +216,7 @@ def test_push_to_talk_only_opens_selected_mic_until_end(monkeypatch):
 @pytest.mark.skipif(sys.platform != "win32", reason="Native WASAPI interfaces are Windows-only")
 def test_wasapi_stops_and_resets_after_exception(monkeypatch):
     from unittest.mock import Mock
+
     from ava.audio import wasapi
 
     client = Mock()
@@ -240,6 +242,7 @@ def test_wasapi_stops_and_resets_after_exception(monkeypatch):
 @pytest.mark.skipif(sys.platform != "win32", reason="Native WASAPI interfaces are Windows-only")
 def test_wasapi_wrong_direction_and_cancel_never_activate(monkeypatch):
     from unittest.mock import Mock
+
     from ava.audio import wasapi
 
     device = Mock()

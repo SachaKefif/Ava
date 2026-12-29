@@ -19,6 +19,8 @@ def sensitive(text):
 
 class Policy:
     protected = {
+        "inspecter_interface",
+        "agir_controle",
         "fermer",
         "alimentation",
         "deplacer",
@@ -39,7 +41,7 @@ class Policy:
     def __init__(self, cfg, confirm):
         self.cfg, self.confirm = cfg, confirm
 
-    def authorize(self, name, args, request, routine=False):
+    def authorize(self, name, args, request, routine=False, observed=False):
         if name in self.explicit and not re.search(self.explicit[name], normal(request)):
             raise PermissionError("Demande explicite nécessaire.")
         if name in {"memoriser", "rappel", "presse_papiers"} and sensitive(str(args)):
@@ -53,6 +55,11 @@ class Policy:
         )
         if (
             name in self.protected
+            or (
+                observed
+                and name not in {"systeme", "calcul", "convertir", "applications", "clarifier"}
+                and not (name in {"volume", "luminosite"} and args.get("action") == "get")
+            )
             or external
             or (name == "memoriser" and normal(args["texte"]) not in normal(request))
         ):

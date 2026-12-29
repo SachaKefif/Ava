@@ -369,6 +369,7 @@ class Preferences(QDialog):
         metrics = {
             "wake_frame": "Calcul de la trame d’activation",
             "stt": "Transcription",
+            "planning": "Révision du plan",
             "llm": "Appel Ollama",
             "tool": "Outil",
             "tts": "Premier son généré",

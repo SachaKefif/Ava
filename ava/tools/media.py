@@ -51,7 +51,7 @@ def install(reg):
 
     @reg.tool()
     def volume(action: Literal["get", "set", "up", "down", "mute", "unmute"] = "get", valeur: Percent = 10):
-        """Volume principal en pourcentage ou mode muet."""
+        """Volume principal. get lit sans modifier. set fixe le pourcentage, up/down modifient de valeur points, mute/unmute coupent ou rétablissent le son."""
         pythoncom.CoInitialize()
         try:
             from pycaw.pycaw import AudioUtilities
@@ -68,11 +68,12 @@ def install(reg):
                 ", son coupé." if v.GetMute() else "."
             )
         finally:
+            v = None  # Release the endpoint in its COM apartment.
             pythoncom.CoUninitialize()
 
     @reg.tool()
     def luminosite(action: Literal["get", "set", "up", "down"] = "get", valeur: Percent = 10):
-        """Luminosité du premier écran compatible, en pourcentage."""
+        """Luminosité écran. get lit sans modifier, set fixe le pourcentage, up/down ajustent de valeur points."""
         pythoncom.CoInitialize()
         try:
             import screen_brightness_control as sbc

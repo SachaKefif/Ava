@@ -138,7 +138,10 @@ class Listener(threading.Thread):
         if self.cfg.muted or self.stop_event.is_set():
             return
         try:
-            with wasapi.stream(device.id, 16000, wasapi.IAudioCaptureClient, self.stop_event) as (_, service):
+            with wasapi.stream(device.id, 16000, wasapi.IAudioCaptureClient, self.stop_event) as (
+                _,
+                service,
+            ):
                 self.active_mic = device
                 self.process(wasapi.frames(service, self.stop_event, FRAME))
         finally:

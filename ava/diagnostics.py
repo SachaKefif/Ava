@@ -60,6 +60,10 @@ def check(app):
             record("devices", len(inputs) + len(outputs))
             record("integrated_mic_available", any(d.integrated for d in inputs))
             record("bluetooth_inputs", sum(d.bluetooth for d in inputs))
+            from .tools.accessibility import automation
+
+            with automation() as (_, api):
+                record("uia", bool(api.GetRootElement()))
             record("registry", len(c.agent.reg.tools))
             for tool, args in [
                 ("volume", {}),

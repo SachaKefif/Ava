@@ -1,0 +1,160 @@
+[
+  [
+    "Prépare la pièce pour un film en abaissant la luminosité de quinze points et en fixant le son à 38 %.",
+    [
+      [
+        "luminosite",
+        {
+          "action": "down",
+          "valeur": 15
+        }
+      ],
+      [
+        "volume",
+        {
+          "action": "set",
+          "valeur": 38
+        }
+      ]
+    ]
+  ],
+  [
+    "Pour ma séance, démarre Discord et place le volume à vingt-deux pour cent.",
+    [
+      [
+        "ouvrir_application",
+        {
+          "nom": "discord"
+        }
+      ],
+      [
+        "volume",
+        {
+          "action": "set",
+          "valeur": 22
+        }
+      ]
+    ]
+  ],
+  [
+    "Je passe en réunion, suspends la lecture et rends le PC muet.",
+    [
+      [
+        "media",
+        {
+          "action": "pause"
+        }
+      ],
+      [
+        "volume",
+        {
+          "action": "mute"
+        }
+      ]
+    ]
+  ],
+  [
+    "Fais apparaître Wikipédia en français à l’adresse fr.wikipedia.org et lance la calculatrice.",
+    [
+      [
+        "web",
+        {
+          "adresse": "fr.wikipedia.org"
+        }
+      ],
+      [
+        "ouvrir_application",
+        {
+          "nom": "calculatrice"
+        }
+      ]
+    ]
+  ],
+  [
+    "Je reviens de pause, rétablis le son, puis relance la lecture.",
+    [
+      [
+        "volume",
+        {
+          "action": "unmute"
+        }
+      ],
+      [
+        "media",
+        {
+          "action": "play"
+        }
+      ]
+    ]
+  ],
+  [
+    "Mets la fenêtre de Discord en petit dans la barre des tâches.",
+    [
+      [
+        "fenetre",
+        {
+          "nom": "discord",
+          "action": "minimiser"
+        }
+      ]
+    ]
+  ],
+  [
+    "J’ai 12 minutes devant moi, préviens-moi à la fin de ce créneau.",
+    [
+      [
+        "rappel",
+        {
+          "secondes": 720
+        }
+      ]
+    ]
+  ],
+  [
+    "Peux-tu afficher en grand le Bloc-notes déjà ouvert et couper la musique temporairement ?",
+    [
+      [
+        "fenetre",
+        {
+          "nom": "bloc-notes",
+          "action": "maximiser"
+        }
+      ],
+      [
+        "media",
+        {
+          "action": "pause"
+        }
+      ]
+    ]
+  ],
+  [
+    "Affiche les résultats pour Debussy dans Spotify et augmente la luminosité de 7 points.",
+    [
+      [
+        "spotify",
+        {
+          "recherche": "debussy"
+        }
+      ],
+      [
+        "luminosite",
+        {
+          "action": "up",
+          "valeur": 7
+        }
+      ]
+    ]
+  ],
+  [
+    "Je dois quitter le bureau. Verrouille mon ordinateur.",
+    [
+      [
+        "alimentation",
+        {
+          "action": "verrouiller"
+        }
+      ]
+    ]
+  ]
+]

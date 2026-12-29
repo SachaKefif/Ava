@@ -1,0 +1,358 @@
+[
+  [
+    "Il me reste de la place sur mes lecteurs locaux ?",
+    [
+      [
+        "systeme",
+        {
+          "info": "disques"
+        }
+      ]
+    ]
+  ],
+  [
+    "Tu me dirais ce que j’ai comme puce graphique sous le capot ?",
+    [
+      [
+        "systeme",
+        {
+          "info": "gpu"
+        }
+      ]
+    ]
+  ],
+  [
+    "Où en est la charge de mon portable ?",
+    [
+      [
+        "systeme",
+        {
+          "info": "batterie"
+        }
+      ]
+    ]
+  ],
+  [
+    "J’aimerais connaître la part occupée de ma mémoire vive.",
+    [
+      [
+        "systeme",
+        {
+          "info": "ram"
+        }
+      ]
+    ]
+  ],
+  [
+    "À quel niveau est réglé le son actuellement ?",
+    [
+      [
+        "volume",
+        {
+          "action": "get"
+        }
+      ]
+    ]
+  ],
+  [
+    "Fais l’inventaire des logiciels disponibles sur ce poste.",
+    [
+      [
+        "applications",
+        {
+          "installees": true
+        }
+      ]
+    ]
+  ],
+  [
+    "Quelles applis ont une fenêtre ouverte en ce moment ?",
+    [
+      [
+        "applications",
+        {
+          "installees": false
+        }
+      ]
+    ]
+  ],
+  [
+    "Une randonnée de 17 kilomètres représente combien de mètres ?",
+    [
+      [
+        "convertir",
+        {
+          "valeur": 17
+        },
+        "17000"
+      ]
+    ]
+  ],
+  [
+    "Quel est le produit de vingt-trois par dix-neuf ?",
+    [
+      [
+        "calcul",
+        {},
+        "437"
+      ]
+    ]
+  ],
+  [
+    "Partage équitablement 126 euros entre sept collègues, combien pour chacun ?",
+    [
+      [
+        "calcul",
+        {},
+        "18"
+      ]
+    ]
+  ],
+  [
+    "Donne le modèle du processeur ainsi que celui de la carte graphique.",
+    [
+      [
+        "systeme",
+        {
+          "info": "cpu"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "gpu"
+        }
+      ]
+    ]
+  ],
+  [
+    "Lis le niveau sonore et le taux de charge du portable, sans toucher aux réglages.",
+    [
+      [
+        "volume",
+        {
+          "action": "get"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "batterie"
+        }
+      ]
+    ]
+  ],
+  [
+    "J’ai besoin de l’heure locale et de savoir où en est la mémoire vive.",
+    [
+      [
+        "systeme",
+        {
+          "info": "heure"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "ram"
+        }
+      ]
+    ]
+  ],
+  [
+    "Indique l’espace libre sur mes disques, puis multiplie 47 par 6.",
+    [
+      [
+        "systeme",
+        {
+          "info": "disques"
+        }
+      ],
+      [
+        "calcul",
+        {},
+        "282"
+      ]
+    ]
+  ],
+  [
+    "Transforme 4 heures en minutes puis ajoute 13 au résultat.",
+    [
+      [
+        "convertir",
+        {
+          "valeur": 4
+        },
+        "240"
+      ],
+      [
+        "calcul",
+        {},
+        "253"
+      ]
+    ]
+  ],
+  [
+    "Tu pourrais le mettre au premier plan ?",
+    [
+      [
+        "clarifier",
+        {}
+      ]
+    ]
+  ],
+  [
+    "Règle ça à la bonne valeur.",
+    [
+      [
+        "clarifier",
+        {}
+      ]
+    ]
+  ],
+  [
+    "Peux-tu me donner la température interne du processeur en degrés ?",
+    [
+      [
+        "temperature_cpu",
+        {}
+      ]
+    ]
+  ],
+  [
+    "Est-ce que tu peux me dire combien de place ma mémoire vive utilise et sur quelle puce centrale je tourne ?",
+    [
+      [
+        "systeme",
+        {
+          "info": "ram"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "cpu"
+        }
+      ]
+    ]
+  ],
+  [
+    "Les trois quarts d’une heure, ça fait combien de secondes ?",
+    [
+      [
+        "convertir",
+        {},
+        "2700"
+      ]
+    ]
+  ],
+  [
+    "J’aimerais un relevé de la luminosité de l’écran, juste sa valeur.",
+    [
+      [
+        "luminosite",
+        {
+          "action": "get"
+        }
+      ]
+    ]
+  ],
+  [
+    "Donne la date d’aujourd’hui accompagnée de la place encore disponible sur les disques.",
+    [
+      [
+        "systeme",
+        {
+          "info": "heure"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "disques"
+        }
+      ]
+    ]
+  ],
+  [
+    "Lequel de mes programmes installés porte Spotify dans son nom ?",
+    [
+      [
+        "applications",
+        {
+          "installees": true,
+          "filtre": "Spotify"
+        }
+      ]
+    ]
+  ],
+  [
+    "Je veux le carré de 31 ainsi que le niveau du volume système.",
+    [
+      [
+        "calcul",
+        {},
+        "961"
+      ],
+      [
+        "volume",
+        {
+          "action": "get"
+        }
+      ]
+    ]
+  ],
+  [
+    "Sur une facture de 84 euros, combien représentent quinze pour cent ?",
+    [
+      [
+        "calcul",
+        {},
+        "12.6"
+      ]
+    ]
+  ],
+  [
+    "À combien se monte la charge processeur, et peut-on avoir aussi la charge restante de la batterie ?",
+    [
+      [
+        "systeme",
+        {
+          "info": "cpu"
+        }
+      ],
+      [
+        "systeme",
+        {
+          "info": "batterie"
+        }
+      ]
+    ]
+  ],
+  [
+    "Multiplie neuf par douze, puis utilise le résultat comme nombre de minutes à convertir en secondes.",
+    [
+      [
+        "calcul",
+        {},
+        "108"
+      ],
+      [
+        "convertir",
+        {
+          "valeur": 108
+        },
+        "6480"
+      ]
+    ]
+  ],
+  [
+    "Il faudrait me le rappeler plus tard.",
+    [
+      [
+        "clarifier",
+        {}
+      ]
+    ]
+  ]
+]

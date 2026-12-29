@@ -27,6 +27,16 @@ La sphère de verre réagit au niveau sonore pendant l’écoute et la synthèse
 
 Voir [le moteur de rendu et ses vérifications](PRESENCE.md).
 
+## Agent Windows
+
+Les demandes explicites et entièrement reconnues gardent le chemin local rapide. Ava vérifie les noms d’applications dans le catalogue Windows. Une cible non résolue ou une formulation nouvelle passe à Ollama, qui reçoit les descriptions et les schémas des outils disponibles. Une demande ambiguë peut déclencher une question. Répondez au clavier ou dites de nouveau « OK Ava ». Le contexte de précision expire après deux minutes. Une commande directe indépendante prend la priorité.
+
+Dans **Réglages → Diagnostic**, suivez les appels proposés, les arguments validés, les observations et les tentatives de correction. Une étape peut échouer même si les autres ont réussi. L’agent s’arrête en cas de refus, de délai dépassé ou de répétition sans progrès. Les effets déjà transmis à Windows restent possibles après annulation.
+
+Pour une interaction graphique, laissez la fenêtre visible. Ava demande l’autorisation d’inspecter ses contrôles accessibles, puis une seconde autorisation décrivant le contrôle et l’action. Vérifiez le nom du processus, la fenêtre et le libellé. Seuls les contrôles compatibles avec les actions d’activation, de bascule et de sélection sont proposés. Les titres et libellés proviennent des applications et peuvent être trompeurs. Refusez en cas de doute. Aucun accès libre au clavier, aux coordonnées, au shell ou au code.
+
+Voir [le protocole de généralisation et les résultats](evaluation/README.md).
+
 ## Exemples
 
 | Demande | Effet attendu |
@@ -85,7 +95,7 @@ Les souvenirs sont des faits explicites, par exemple un nom, des applications ou
 - Réglages, rappels, faits et routines dans `%LOCALAPPDATA%\Ava` sous forme de JSON et SQLite locaux non chiffrés. L’historique des échanges et des outils est limité à la session. Le journal rotatif indique les erreurs et la réception de la première trame du micro, sans enregistrer son contenu. Les échantillons micro restent en mémoire. Les captures explicitement autorisées vont dans le sous-dossier Captures.
 - Évitez les secrets. Le détecteur d’informations sensibles est heuristique. Aucun compte externe ni secret d’API n’est requis. Les requêtes d’inférence vont à l’adresse de boucle locale. Le navigateur, Spotify et les applications ouvertes ont leurs propres politiques réseau.
 - La politique demande confirmation pour la fermeture de fenêtre, l’alimentation, le presse-papiers, les captures, la manipulation de fichiers, la suppression d’un souvenir ou d’une alerte. Il n’existe aucun outil de shell, d’élévation, de suppression de fichier ou d’écrasement. Les déplacements concernent les documents et médias pris en charge sur un même volume sans changement d’extension.
-- Les titres, chemins, contenus du presse-papiers et autres sorties libres restent hors des observations envoyées au modèle. Celui-ci reçoit le statut et certaines mesures. Les actions affichent les retours du registre. Un lancement transmis ne prouve pas qu’une application est prête. Une recherche de musique ne prouve pas qu’un morceau est en lecture.
+- Le modèle local reçoit les statuts, certaines mesures, les noms de programmes découverts et les libellés de contrôles autorisés. Les chemins issus de recherches, les valeurs des champs éditables et le contenu du presse-papiers restent hors des observations. Les actions affichent les retours du registre. Un lancement transmis ne prouve pas qu’une application est prête. Une recherche de musique ne prouve pas qu’un morceau est en lecture.
 - La lecture d’un morceau précis par son identifiant nécessiterait une intégration facultative de contrôle Spotify avec autorisation OAuth, appareil de lecture disponible et compte compatible. Elle n’est pas incluse. Aucune intégration de messagerie, d’achat ou de cloud n’est activée.
 
 ## Ressources et extension

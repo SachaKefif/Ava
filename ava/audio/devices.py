@@ -11,7 +11,10 @@ FORM = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E} 0"
 INSTANCE = "{78C34FC8-104A-4ACA-9EA4-524D52996E57} 256"
 PARENT = "{4340A6C5-93FA-4706-972C-7B648008A5A7} 8"
 BT = re.compile(r"bluetooth|\bBTH[A-Z0-9_]*(?:\\|\b)|hands[ -]?free|mains[ -]?libres|\bhfp\b", re.I)
-ARRAY = re.compile(r"réseau de micro|matrice de micro|ensemble de micro|microphone array|mic array|intégré|interne|built.in|internal", re.I)
+ARRAY = re.compile(
+    r"réseau de micro|matrice de micro|ensemble de micro|microphone array|mic array|intégré|interne|built.in|internal",
+    re.I,
+)
 INTERNAL = {"HDAUDIO", "INTELAUDIO", "ACPI", "ACP", "SDW", "SOUNDWIRE"}
 WIRED = INTERNAL | {"USB", "PCI", "HID"}
 
@@ -124,7 +127,11 @@ def choose_mic(cfg, devices, pinned_id=None):
     available = [d for d in devices if d.capture]
     if cfg.mic == "integrated":
         candidates = sorted(
-            (d for d in available if d.integrated and not d.bluetooth and (not pinned_id or d.id == pinned_id)),
+            (
+                d
+                for d in available
+                if d.integrated and not d.bluetooth and (not pinned_id or d.id == pinned_id)
+            ),
             key=lambda d: d.id,
         )
         if candidates:

@@ -1,5 +1,7 @@
 # Audit du routage français
 
+Cet audit mesure la voie rapide historique. Le [banc de généralisation](evaluation/README.md) mesure séparément les demandes confiées au modèle.
+
 Le corpus comprend 103 formulations françaises distinctes. Chaque cas est comparé aux noms d’outils et aux arguments attendus après validation du registre. Les 103 cas passent. Sur 30 répétitions après amorçage, la médiane mesurée est de 32,30 µs et le 95e centile de 69,25 µs pour l’analyse directe et la validation. Le calcul exclut les outils, l’audio et Ollama.
 
 La grammaire utilise des propositions complètes et des paramètres typés. Elle distingue une cible absolue (« baisse à trente ») d’une variation (« baisse de trente »). Les noms d’applications ont des variantes de transcription limitées à leur emplacement dans la phrase. Pour une demande composée reconnue, le plan d’Ollama doit concorder avec les actions attendues. Les requêtes complexes utilisent les outils natifs de Qwen. Un contrôle en amont bloque les formulations étrangères précédemment reconnues les plus courantes. Ce contrôle ne constitue pas un classificateur universel des langues.

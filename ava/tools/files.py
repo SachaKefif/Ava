@@ -108,7 +108,7 @@ def install(reg):
 
     @reg.tool(private=True)
     def ouvrir_fichier(chemin: Text):
-        """Ouvrir un document, média ou dossier autorisé, par chemin absolu ou @premier après chercher_fichiers dans le même lot."""
+        """Ouvrir un document, média ou dossier autorisé, par chemin absolu ou @premier après chercher_fichiers pendant cette demande."""
         path = policy.path(chemin)
         if not path.is_dir() and not (path.is_file() and path.suffix.lower() in DOCUMENTS):
             raise Failure("Fichier absent ou type non autorisé.")

@@ -50,6 +50,7 @@ def test_audio_preferences_keep_independent_devices_and_require_consent(tmp_path
     from ava.desktop import settings
 
     app = QApplication.instance() or QApplication([])
+    assert app is not None
     internal = Endpoint("mic", "Microphone Array", True, integrated=True, transport_known=True)
     headset = Endpoint("bt", "Bluetooth headset", True, bluetooth=True, transport_known=True)
     output = Endpoint("stereo", "Bluetooth headphones Stereo", False, bluetooth=True)
