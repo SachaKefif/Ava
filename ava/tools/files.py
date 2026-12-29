@@ -117,21 +117,28 @@ def install(reg):
 
     @reg.tool()
     def creer_dossier(chemin: Text):
-        """Créer un sous-dossier par chemin absolu."""
-        policy.path(chemin).mkdir()
+        """Créer un sous-dossier. Chemin absolu ou @racineN/nom selon la demande."""
+        folder = policy.path(chemin)
+        reg.checkpoint()
+        folder.mkdir()
+        if not folder.is_dir():
+            raise Failure("Création non confirmée.")
         return "Dossier créé."
 
     @reg.tool()
     def deplacer(source: Text, destination: Text):
-        """Déplacer ou renommer un document sans écrasement sur le même disque."""
+        """Déplacer ou renommer un document ou dossier vide sans écrasement sur le même disque. Chemins absolus ou @racineN/nom."""
         a, b = policy.path(source), policy.path(destination)
         if (
-            not a.is_file()
-            or a.suffix.lower() not in DOCUMENTS
-            or a.suffix.lower() != b.suffix.lower()
+            not (
+                (a.is_file() and a.suffix.lower() in DOCUMENTS and a.suffix.lower() == b.suffix.lower())
+                or (a.is_dir() and not any(a.iterdir()) and str(a) not in policy.cfg.roots)
+            )
             or b.exists()
         ):
             raise Failure("Déplacement refusé : vérifiez le type et la destination.")
         reg.checkpoint()
         a.rename(b)
-        return "Fichier déplacé."
+        if a.exists() or not b.exists():
+            raise Failure("Déplacement non confirmé.")
+        return "Déplacement vérifié."

@@ -77,7 +77,8 @@ def test_clarify_and_resume():
 def test_cancelled_context_is_not_reused():
     agent = make(proposal("clarifier", question="Quelle fenêtre ?"))
     agent.ask("Agrandis-la")
-    assert "aucune action" in agent.ask("Annule")
+    agent.ask("Annule")
+    assert agent.provider.chat.call_count >= 2
     assert not agent.pending
 
 

@@ -11,12 +11,12 @@ import psutil
 import pythoncom
 import win32con as wc
 import win32gui
-import win32process
 from pydantic import Field
 
-from ..intents import app_name
 from ..permissions import normal, sensitive
+from ..permissions import normal as app_name
 from ..registry import Evidence, Failure, Text
+from ..verification import Unverified, wait_for
 from . import apps
 
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
@@ -26,8 +26,8 @@ def windows():
     data = []
 
     def visitor(hwnd, _):
-        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd):
-            _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd) and not apps.cloaked(hwnd):
+            pid = apps.window_pid(hwnd)
             try:
                 exe = Path(psutil.Process(pid).name()).stem
                 if pid != os.getpid() and exe.lower() not in (
@@ -53,13 +53,33 @@ def find_window(name):
         "explorateur de fichiers": "explorer",
         "calculatrice": "calculatorapp",
     }.get(target, target)
-    for h, process, title in windows():
-        if (
-            normal(process) == exe
-            or normal(title) == target
-            or (target == "calculatrice" and normal(title) == "calculator")
-        ):
-            return h
+    available = windows()
+    matches = [h for h, _, title in available if normal(title) == target] or [
+        h for h, process, _ in available if normal(process) == exe
+    ]
+    if not matches and len(target) >= 3:
+        matches = [
+            h
+            for h, process, title in available
+            if normal(title).startswith(target + " ") or normal(process) == target.removesuffix(".exe")
+        ]
+    if not matches and len(target) >= 3:
+        pythoncom.CoInitialize()
+        try:
+            try:
+                item = apps.resolve(name)
+            except (Failure, PermissionError):
+                item = None
+            if item and "!" in item.target:
+                matches = [
+                    h for h, _, _ in available if apps.process_app_id(apps.window_pid(h)) == item.target
+                ]
+        finally:
+            pythoncom.CoUninitialize()
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        raise Failure("Plusieurs fenêtres. Précisez le titre exact.")
     raise Failure("Fenêtre introuvable.")
 
 
@@ -86,11 +106,23 @@ def gpu():
 
 
 def install(reg):
+    def bind_app(args):
+        pythoncom.CoInitialize()
+        try:
+            app = apps.resolve(args["nom"])
+            return args, {**args, "application": app.title, "cible": app.target}
+        finally:
+            pythoncom.CoUninitialize()
+
+    reg.prepare["ouvrir_application"] = bind_app
+
     @reg.tool()
     def ouvrir_application(nom: Text):
         """Lancer ou restaurer une application par son nom exact. Si incertain, consulter applications avant. Aucun chemin ou argument."""
         pythoncom.CoInitialize()
         try:
+            if apps.resolve(nom).target != reg.local.approved["cible"]:
+                raise PermissionError("Application modifiée depuis la confirmation.")
             return apps.launch(nom, reg.checkpoint)
         finally:
             pythoncom.CoUninitialize()
@@ -125,7 +157,8 @@ def install(reg):
     @reg.tool()
     def fenetre(nom: Text, action: Literal["activer", "minimiser", "maximiser"]):
         """Basculer vers une fenêtre ou modifier sa taille."""
-        h = find_window(nom)
+        h = reg.local.binding["hwnd"]
+        reg.checkpoint()
         win32gui.ShowWindow(
             h, {"activer": wc.SW_RESTORE, "minimiser": wc.SW_MINIMIZE, "maximiser": wc.SW_MAXIMIZE}[action]
         )
@@ -133,13 +166,30 @@ def install(reg):
             win32gui.SetForegroundWindow(h)
             if win32gui.GetForegroundWindow() != h:
                 raise Failure("Windows a refusé le premier plan.")
-        return "Commande de fenêtre transmise."
+        elif action == "minimiser" and not win32gui.IsIconic(h):
+            raise Unverified("Réduction non confirmée.")
+        elif action == "maximiser" and win32gui.GetWindowPlacement(h)[1] != wc.SW_SHOWMAXIMIZED:
+            raise Unverified("Agrandissement non confirmé.")
+        return "État de la fenêtre vérifié."
 
     @reg.tool()
     def fermer(nom: Text):
         """Demander la fermeture normale d'une fenêtre."""
-        win32gui.PostMessage(find_window(nom), wc.WM_CLOSE, 0, 0)
-        return "Fermeture demandée. Vérifiez les documents non enregistrés."
+        h = reg.local.binding["hwnd"]
+        reg.checkpoint()
+        if win32gui.IsIconic(h) and win32gui.GetClassName(h) == "ApplicationFrameWindow":
+            # A suspended Store app can ignore WM_CLOSE until Windows resumes it.
+            win32gui.ShowWindow(h, wc.SW_RESTORE)
+            time.sleep(0.45)
+            reg.checkpoint()
+            if win32gui.GetWindowText(h) != reg.local.binding["titre"]:
+                raise Failure("Titre modifié, fermeture annulée.")
+        win32gui.PostMessage(h, wc.WM_CLOSE, 0, 0)
+        if not wait_for(lambda: not win32gui.IsWindow(h), reg.checkpoint, 3.0):
+            raise Unverified(
+                "Fermeture demandée. Fenêtre encore présente, vérifiez les documents non enregistrés."
+            )
+        return "Fenêtre fermée."
 
     @reg.tool(parallel=True)
     def systeme(info: Literal["batterie", "cpu", "gpu", "ram", "disques", "heure", "etat"] = "etat"):
@@ -213,6 +263,7 @@ def install(reg):
         cb.OpenClipboard()
         try:
             if texte:
+                reg.checkpoint()
                 cb.EmptyClipboard()
                 cb.SetClipboardText(texte, wc.CF_UNICODETEXT)
                 return "Texte copié."

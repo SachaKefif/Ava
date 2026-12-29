@@ -58,6 +58,8 @@ class Settings(BaseModel):
     muted: bool = False
     wake: bool = True
     threshold: float = Field(0.6, ge=0.1, le=1)
+    verify_threshold: float = Field(0.54, ge=0.3, le=1)
+    cooldown: float = Field(1.0, ge=0.4, le=5)
     noise: int = Field(150, ge=30, le=3000)
     seconds: int = Field(18, ge=4, le=90)
     silence: float = Field(0.9, ge=0.45, le=3)

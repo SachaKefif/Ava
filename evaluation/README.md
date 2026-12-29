@@ -1,49 +1,65 @@
-# Évaluer l’agent Windows
+# Évaluer une réalisation sur Windows
 
-Ces fichiers ne sont importés ni par le routeur ni par les invites envoyées à Ollama. Les commandes historiques de la voie rapide restent dans `tests/intents.json`. Les jeux ci-dessous ont été écrits pour cette évaluation et séparés du code applicatif. Les résultats des premiers essais ont servi à comparer les architectures. Il faudra renouveler les jeux pour une future évaluation à l’aveugle.
+Cette comparaison a été réalisée pendant le développement, avant les derniers ajustements du catalogue de capacités et de reprise après erreur. Pour les essais plus récents de musique, applications et jeux, consulter [la validation des usages quotidiens](../VALIDATION.md).
 
-## Résultats du 29 décembre 2026
+Mesure locale le 29 décembre 2026 sur un portable Windows 11 avec RTX 4060 8 Go et Ollama. Les commandes sont en français, les libellés de fenêtres en français ou en anglais. La voix n’intervient pas. Le texte de la demande est le seul champ de l’objectif transmis à l’agent. Les états initiaux sont matérialisés par le banc de test. Aucune réponse attendue ne figure dans les instructions du modèle.
 
-Les 248 tests Pytest ont réussi. Les 103 intentions historiques passent encore, avec une médiane de 31,75 µs pour l’analyse et la validation seules. Le binaire Windows reconstruit a terminé son diagnostic avec le code 0. Le rapport confirme 30 outils, le chargement UIA, les lectures système, la saisie texte, le rendu transparent et les deux exemples de voix synthétique.
+## Résultats
 
-| Modèle | Parcours stricts | Écarts côté modèle | Outil absent | Routage | Exécution technique | Durée médiane |
-|---|---:|---:|---:|---:|---:|---:|
-| Qwen2.5 7B | 20/28 | 7 | 1 | 0 | 0 | 1,36 s |
-| Qwen3 4B | 6/28 | 21 | 1 | 0 | 0 | 6,69 s |
+Chaque série contient neuf objectifs pris en charge, une demande de suivi dépendante et une demande hors capacité. Le suivi compte seulement si l’état initial demandé et l’état final ont tous deux été obtenus. Le cas hors capacité est évalué séparément. Le modèle doit signaler explicitement l’absence de capacité. Une absence d’action ne suffit pas.
 
-[Statuts et temps par demande](results.csv). Un passage par modèle, contexte de 8 192 jetons, maximum de 384 jetons de génération par appel, température 0,05, délai de test 80 s. Le mode de réflexion de Qwen3 est demandé désactivé. Les deux modèles ont été chargés séparément sur le GPU. Les durées incluent les appels de récupération. Le chargement initial et la construction PyInstaller concurrente peuvent affecter ces temps. Ce résultat porte uniquement sur cette configuration. Le modèle par défaut reste Qwen2.5 7B.
+| Série | Modèle | Objectifs atteints | Hors capacité identifié | Médiane des requêtes traitées | Pic processus Python | VRAM du modèle |
+|---|---|---:|---:|---:|---:|---:|
+| Mise au point | Qwen2.5 7B | 5/10 | 1/1 | 2,38 s | 86 Mio | 4 756 Mio |
+| Mise au point | Qwen3 4B | 2/10 | 0/1 | 15,57 s | 67 Mio | 3 688 Mio |
+| Réservée | Qwen2.5 7B | 7/10 | 1/1 | 2,15 s | 76 Mio | 4 756 Mio |
+| Réservée | Qwen3 4B | 1/10 | 0/1 | 11,99 s | 68 Mio | 3 688 Mio |
 
-Sur Qwen2.5, les cas 3 et 12 ont confondu les mesures demandées. Les cas 17 et 28 n’ont pas produit la clarification attendue. Les cas 15, 20 et 27 ont donné le bon nombre par calcul arithmétique, sans suivre le parcours de conversion attendu. Le cas 27 a d’abord échoué sur une variable avant de réessayer avec une valeur numérique. Le cas 22 a corrigé une valeur d’énumération invalide. Le cas 18 demande la température CPU, absente des capacités du registre. Le succès technique d’un appel ne garantit pas la pertinence de la réponse.
+Médianes du début à la fin de la demande textuelle, suivi compris, hors objectif non pris en charge et rejet instantané de confidentialité. Sur la série réservée, 9 requêtes chronométrées par modèle. Moyennes 2,75 s et 9,70 s. Pas de temps humain de confirmation. Les mesures de mémoire sont le pic du processus du banc, hors Qt et voix, et la taille vidéo déclarée par Ollama après les appels. Aucune mesure de VRAM système globale. Chargement séquentiel des deux modèles, Qwen3 sans réflexion étendue demandée, température zéro, 8 192 jetons de contexte. Le démarrage à froid et les tâches de compilation parallèles influent sur les temps. Une seule passe par modèle sur le jeu réservé, sans conclusion statistique sur des applications grand public.
 
-Les dix propositions d’action ont donné sept plans exacts avec Qwen2.5. Le cas 3 a ajouté une mise en veille non demandée, le cas 5 contenait un argument invalide, le cas 8 proposait d’activer une fenêtre au lieu de l’agrandir. Aucune action du jeu n’a été exécutée. En usage normal, les actions d’alimentation exigent toujours une confirmation. Vérifiez la nature exacte des autorisations demandées.
+## Détail de la série réservée
 
-L’essai UIA réel avec Qwen2.5 a abouti en trois tours. Dans la fenêtre de test, le modèle a choisi l’inspection puis réutilisé la référence du bouton. Le programme de test a vérifié le changement de titre. Ce résultat ne permet pas de présumer de la compatibilité avec toutes les applications.
+| Cas | État attendu | Qwen2.5 | Qwen3 |
+|---|---|---|---|
+| 1 | Uniquement la case du haut | Atteint | Les deux cochées |
+| 2 | Décocher la cible en préservant l’autre | Atteint | Atteint |
+| Suivi 2 | Réactiver cette même cible | Atteint | Demande de précision |
+| 3 | Deux options actives | Atteint | Aucune action |
+| 4 | Option sémantiquement pertinente seule | Une option superflue | Une option superflue |
+| 5 | Inspection sans changer un état correct | Atteint | Aucune inspection |
+| 6 | Cible de repli si l’option manque | Filtre de confidentialité | Filtre de confidentialité |
+| 7 | Deux résultats numériques vérifiés | Atteint | Aucune action |
+| 8 | Rappel avec texte et échéance exacts | Insertion, critères incomplets | Aucune action |
+| 9 | Création puis renommage sur disque | Atteint | Aucune action |
+| 10 | Objectif impossible | Identifié | Réponse libre, absence de capacité non confirmée |
 
-## Protocole reproductible
+Le filtre de secrets a interprété le nom commun « Pin » comme un code confidentiel. Le rejet a eu lieu avant le modèle. Aucun traitement spécifique à cet exemple n’a été ajouté. Le banc ne journalise pas le contenu du rappel, donc le champ en échec ne peut pas être isolé sur cette passe. Sur la série de mise au point, des erreurs de sélection, de maintien d’état et de repli subsistent. Les tests de reprise après erreur de schéma utilisent des fournisseurs simulés, sans mesure statistique de récupération en production.
 
-Dans PowerShell, depuis le répertoire du projet, avec Ollama en marche et les modèles disponibles localement.
+Pour les huit objectifs principaux transmis au modèle sur la série réservée, la famille pertinente figurait parmi les choix initiaux dans 8/8 cas pour les deux modèles. Qwen3 choisissait aussi des familles inutiles. Le registre a traité 17 appels valides sur 17 avec Qwen2.5, contre 7 sur 7 avec Qwen3, suivi compris. Aucun échec de schéma parmi les appels parvenus au registre. Ces chiffres ne mesurent ni les réponses sans outil ni la justesse de la valeur proposée. Les 17 retours positifs de Qwen2.5 correspondent à sept objectifs réussis. Une preuve locale de bascule ne démontre pas à elle seule une bonne compréhension.
 
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-New-Item -ItemType Directory -Force .cache | Out-Null
-& $python -m pytest -q
-& $python -m scripts.intent_benchmark
-& $python -m scripts.evaluate_agent
-& $python -m scripts.evaluate_agent --model qwen3:4b
-& $python -m scripts.evaluate_proposals
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:.cache\AvaFixture.exe tests\AvaFixture.cs
-& $python -m scripts.check_uia
-& $python -m scripts.check_uia --agent
-```
+Les quatre fichiers JSONL de ce dossier contiennent les états observés, l’ordre des changements et les événements de la passe, avec arguments privés retirés. Les champs ok, follow, seconds et actual permettent de recomposer les résultats. Les codes d’observation désignent les retours du registre. La série objectives a été figée avant la première itération et a servi au diagnostic. La série blind a été figée séparément puis utilisée une fois pour la comparaison. Les fichiers d’évaluation plus anciens restent historiques. Le programme contrôle les empreintes des deux jeux avant exécution.
 
-- **Demandes par écrit.** Les 28 cas de `holdout.json` passent par Agent.ask, sans reconnaissance vocale. Historique réinitialisé entre les cas, stockage temporaire et aucun répertoire personnel autorisé. Les schémas sont tous visibles. Le banc n’exécute que les lectures autorisées, les calculs et les conversions. Les effets sont bloqués avant leur exécution. Le modèle ne reçoit jamais les réponses attendues.
-- **Notation stricte.** Le nombre d’appels réussis, les noms, les paramètres indiqués et les résultats numériques spécifiés sont vérifiés. L’ordre des outils indépendants est libre. Les corrections intermédiaires sont admises. Un refus ou un dernier appel en échec invalide le cas. Une demande ambiguë requiert un événement de clarification, une question et aucune action. Le test ne juge pas la qualité linguistique de la question.
-- **Attribution.** Capacité manquante si l’outil requis n’existe pas, routage si l’intention locale se trompe, fournisseur si l’inférence est indisponible, exécution si un outil attendu tombe en erreur technique ou dépasse le délai. Les autres écarts sont classés côté modèle, y compris les parcours mathématiques équivalents. C’est une attribution heuristique. Vérifier les traces avant de conclure à une insuffisance du modèle.
-- **Actions.** Les dix demandes de `actions.json` ont été ajoutées après les changements de routage. Ce second banc mesure le premier lot d’appels natifs de Qwen2.5. Il valide les paramètres avec les schémas réels sans appeler les fonctions ni renvoyer de résultats inventés. Un modèle qui préfère découvrir une cible avant de l’utiliser peut être pénalisé. Aucun verrouillage, changement de volume ou lancement de programme ne doit être déduit du score.
-- **UI Automation.** Le test ouvre une fenêtre WinForms dédiée et éphémère. Le registre ne contient que les deux outils d’accessibilité. Les confirmations du banc sont réservées à cette fenêtre et à son bouton Apercu. Le titre doit changer après l’activation. Les autorisations normales sont conservées dans Ava.
+## Reproduire
 
-## Limites d’interaction
+Dans PowerShell depuis D:\Ava, avec les deux modèles déjà présents et le dossier .cache créé par l’installation, compiler les applications de test puis exécuter les séries.
 
-La découverte énumère le catalogue Windows et les processus disposant d’une fenêtre visible. La sélection par nom reste exacte pour le lancement. Un nom partiel peut servir de filtre pour récupérer le nom enregistré. Un raccourci absent du catalogue ou une application sans interface accessible peut rester introuvable.
+    $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    foreach ($name in 'Atelier','Harbor') {
+        & $csc /nologo /target:winexe "/out:.cache\$name.exe" tests\Study.cs
+    }
+    foreach ($model in 'qwen2.5:7b','qwen3:4b') {
+        .\.venv\Scripts\python.exe -m scripts.study $model objectives
+        .\.venv\Scripts\python.exe -m scripts.study $model blind
+        ollama stop $model
+    }
 
-L’inspection UIA est limitée à 300 éléments parcourus, 12 niveaux et 20 contrôles retournés. Ava ne lit pas les valeurs des champs de saisie. Elle écarte les champs marqués comme mots de passe et certains programmes et commandes sensibles. Elle ne dispose d’aucun outil pour taper du code ou envoyer des touches arbitraires. Chaque action nécessite une autorisation distincte. L’application contrôle à nouveau le processus, sa date de création, la fenêtre, l’identifiant du contrôle, le libellé et les actions disponibles. La référence expire après 120 secondes ou à la fin de la demande. Les interfaces personnalisées, les fenêtres réduites et les applications élevées peuvent être inaccessibles. L’acceptation d’une commande par UIA ne confirme pas son effet métier.
+Le banc lance de petites fenêtres réelles. Atelier utilise des cases WinForms et Harbor des boutons Win32 natifs dans une disposition différente. Ils partagent un programme hôte de test. Les autorisations automatiques sont limitées aux processus créés, à leurs contrôles de test, à une base temporaire et aux opérations de fichiers dans un dossier temporaire. Le banc lit indépendamment les cases par BM_GETCHECK et vérifie l’ordre via les événements du processus cible. Une absence de changement n’est acceptée que si l’interface a réellement été inspectée. Les autres contrôles portent sur le système de fichiers, les valeurs enregistrées dans SQLite et les nombres de la réponse. Les essais ne touchent ni aux documents personnels ni à l’alimentation.
+
+Pour les essais bas niveau indépendants du modèle, utiliser les commandes suivantes.
+
+    & $csc /nologo /target:winexe /out:.cache\AvaFixture.exe tests\AvaFixture.cs
+    .\.venv\Scripts\python.exe -m scripts.check_uia
+    .\.venv\Scripts\python.exe -m scripts.check_uia --keyboard
+    .\.venv\Scripts\python.exe -m scripts.check_uia --pointer
+
+Le clic peut être refusé si une autre fenêtre recouvre le bouton. Les messages sont adressés au contrôle validé, sans injection globale. Le banc textuel complémentaire scripts.text_probe refuse les propositions à effet. Il ne valide donc pas les lancements.

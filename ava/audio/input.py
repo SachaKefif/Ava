@@ -15,8 +15,6 @@ LOG = logging.getLogger(__name__)
 
 
 def transcript(text, woken):
-    if woken and not WAKE.match(text):
-        return ""
     return WAKE.sub("", text).strip()
 
 
@@ -152,7 +150,7 @@ class Listener(threading.Thread):
         c = self.cfg
         rec = Recorder(c)
         d = self.detector if c.wake else None
-        until = peak = 0
+        until = peak = acoustic = 0
         if d:
             d.reset()
         ready = False
@@ -169,7 +167,11 @@ class Listener(threading.Thread):
                 LOG.info(
                     "PID %s · OK Ava · micro %s · Bluetooth %s · 16000 Hz",
                     os.getpid(),
-                    "intégré" if self.active_mic.integrated else "sélectionné",
+                    "synthétique"
+                    if getattr(self.active_mic, "synthetic", False)
+                    else "intégré"
+                    if self.active_mic.integrated
+                    else "sélectionné",
                     "oui" if self.active_mic.bluetooth else "non",
                 )
                 self.emit("mic_ready", True)
@@ -184,11 +186,11 @@ class Listener(threading.Thread):
                 if not d:
                     return
                 d.reset()
-                cooldown = now + 0.35
+                cooldown = now + c.cooldown
             if self.calibration.is_set() and d and not rec.recording:
                 self.calibration.clear()
                 until = time.monotonic() + 8
-                peak = 0
+                peak = acoustic = 0
                 d.reset()
             if self.trigger.is_set() and not rec.recording and not until:
                 self.trigger.clear()
@@ -202,7 +204,8 @@ class Listener(threading.Thread):
                 d.feed((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
                 peak = max(peak, d.last)
                 done = time.monotonic() >= until
-                self.emit("calibration", (peak, done))
+                acoustic = max(acoustic, d.score)
+                self.emit("calibration", (peak, acoustic, done))
                 if done:
                     until = 0
                     rec = Recorder(c)
@@ -217,6 +220,7 @@ class Listener(threading.Thread):
                 self.recording = False
                 if not c.muted and not self.stop_event.is_set():
                     self.submit(audio, rec.woken)
+                    cooldown = now + c.cooldown
                 if not d:
                     return
                 rec = Recorder(c)
@@ -233,9 +237,12 @@ class Listener(threading.Thread):
             active -= 1
             started = time.perf_counter()
             hit = d.feed((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+            if getattr(d, "candidate", False):
+                self.emit("activation", (d.last, d.score, hit))
             if hit:
                 self.emit("metric", ("wake_frame", (time.perf_counter() - started) * 1000))
                 rec.begin(True)
+                rec.frames = [np.concatenate(rec.frames)[-d.tail :]]
                 self.recording = True
                 self.emit("state", "listening")
                 d.reset()

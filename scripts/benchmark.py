@@ -50,9 +50,9 @@ if __name__ == "__main__":
                     raw = s.transcribe(audio, Event(), True)
                     text = transcript(raw, True)
                     print("cmd", repr(text), flush=True)
-                    from ava.commands import direct
+                    a.reg.tools = {"systeme": a.reg.tools["systeme"]}
 
-                    if direct(text) and direct(text)[0].name == "systeme":
+                    if text:
                         reply = a.ask(text)
                         t = perf_counter()
                         list(s.chunks(reply))
@@ -67,3 +67,4 @@ if __name__ == "__main__":
                         metrics["trigger_from_start"] = round((i + FRAME) / 16)
                         metrics["wake_frame"] = round((perf_counter() - t) * 1000, 1)
                         r.begin(True)
+                        r.frames = [np.concatenate(r.frames)[-w.tail :]]

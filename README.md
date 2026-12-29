@@ -1,6 +1,6 @@
 # Ava pour Windows 11
 
-Consultez [l’audit du routage et les résultats des 103 commandes françaises](AUDIT.md). Dans **Réglages → Diagnostic**, chaque demande indique les hypothèses de dictée, la commande retenue, l’outil, les paramètres et le retour réel. Les données privées sont masquées. Cette vue est limitée à la session.
+Voir [les essais de musique, applications et jeux](VALIDATION.md), [l’architecture et l’audit](AUDIT.md), [les essais de réalisation d’objectifs](evaluation/README.md) et [la validation vocale](WAKE_WORD.md). Les diagnostics de session sont accessibles depuis la zone de notification.
 
 Assistant vocal personnel en français. L’activation, la reconnaissance vocale, la synthèse, le stockage et l’agent fonctionnent sur le PC. Les recherches web et Spotify ouvrent les applications correspondantes et peuvent nécessiter Internet.
 
@@ -11,7 +11,7 @@ Sur ce PC, Ava démarre automatiquement à l’ouverture de votre session Window
 1. Au lancement, Ava reste invisible. Survolez son icône dans la zone de notification pour vérifier l’état. Dites « OK Ava, combien de batterie me reste-t-il ? » en une phrase ou appuyez sur **Ctrl + Alt + Espace**. Seule la sphère apparaît, puis elle disparaît après la réponse. Les demandes d’autorisation conservent leur fenêtre de confirmation.
 2. Appuyez à nouveau sur **Ctrl + Alt + Espace** pour interrompre une demande active. Le clic droit sur l’icône donne accès à **Annuler**, **Couper le micro**, **Réglages**, **Libérer les modèles** et **Quitter**. Une action déjà transmise à Windows peut se terminer.
 3. Un clic gauche sur l’icône ouvre la saisie au clavier avec la dernière réponse. Échap ou × la masque. L’option `--text` permet d’ouvrir cette palette au démarrage. Vous pouvez la déplacer en faisant glisser son fond.
-4. Dans **Réglages → Modèle**, choisissez le modèle parmi les modèles installés d’Ollama, puis **Appliquer**. Le nom est également modifiable au clavier. Le modèle doit accepter les outils natifs. Pour un autre port local, modifiez l’adresse, appliquez et rouvrez les réglages. La case de démarrage ajoute ou retire uniquement l’entrée Ava dans la clé Run de l’utilisateur. Elle est activée par défaut. Décochez **Lancer à la connexion Windows** pour la désactiver.
+4. Dans **Réglages → Modèle**, choisissez le modèle parmi les modèles installés d’Ollama, puis **Appliquer**. Le nom est également modifiable au clavier. Le modèle doit accepter les outils natifs et le format JSON contraint. Pour un autre port local, modifiez l’adresse, appliquez et rouvrez les réglages. La case de démarrage ajoute ou retire uniquement l’entrée Ava dans la clé Run de l’utilisateur. Elle est activée par défaut. Décochez **Lancer à la connexion Windows** pour la désactiver.
 5. Dans **Réglages → Audio**, choisissez le micro, la voix et la sortie. Appliquez avant de tester les nouveaux réglages. Voir [Calibration et évaluation](WAKE_WORD.md).
 
    **Casque Bluetooth :** laissez « Micro intégré uniquement » pour la détection et la dictée, et « Sortie par défaut de Windows » (multimédia) ou choisissez la sortie stéréo de votre casque. Ava ouvre uniquement le point de terminaison de capture choisi, jamais le micro Windows par défaut. Les choix sont enregistrés sous forme d’identifiants stables et l’écoute attend le même micro s’il est déconnecté. Un micro Bluetooth ou dont le transport est inconnu exige une confirmation explicite, car il peut activer le mode mains libres et dégrader la musique. Dans Audio, « Couper complètement le micro » ferme le flux, tandis que désactiver seulement « OK Ava » laisse la possibilité de parler sur raccourci. Aucun réglage audio global Windows n’est modifié.
@@ -29,21 +29,29 @@ Voir [le moteur de rendu et ses vérifications](PRESENCE.md).
 
 ## Agent Windows
 
-Les demandes explicites et entièrement reconnues gardent le chemin local rapide. Ava vérifie les noms d’applications dans le catalogue Windows. Une cible non résolue ou une formulation nouvelle passe à Ollama, qui reçoit les descriptions et les schémas des outils disponibles. Une demande ambiguë peut déclencher une question. Répondez au clavier ou dites de nouveau « OK Ava ». Le contexte de précision expire après deux minutes. Une commande directe indépendante prend la priorité.
+Toute demande libre passe par le modèle local. Les seuls raccourcis sans inférence sont les routines configurées par leur nom exact. Ollama doit être disponible, même pour l’heure. Les modèles doivent accepter les outils natifs et les réponses JSON contraintes. Ava choisit d’abord les familles de capacités utiles, peut en charger d’autres après observation et valide chaque action. Répondez à une demande de précision au clavier ou dites de nouveau « OK Ava ». Le contexte de précision reste disponible deux minutes.
 
 Dans **Réglages → Diagnostic**, suivez les appels proposés, les arguments validés, les observations et les tentatives de correction. Une étape peut échouer même si les autres ont réussi. L’agent s’arrête en cas de refus, de délai dépassé ou de répétition sans progrès. Les effets déjà transmis à Windows restent possibles après annulation.
 
-Pour une interaction graphique, laissez la fenêtre visible. Ava demande l’autorisation d’inspecter ses contrôles accessibles, puis une seconde autorisation décrivant le contrôle et l’action. Vérifiez le nom du processus, la fenêtre et le libellé. Seuls les contrôles compatibles avec les actions d’activation, de bascule et de sélection sont proposés. Les titres et libellés proviennent des applications et peuvent être trompeurs. Refusez en cas de doute. Aucun accès libre au clavier, aux coordonnées, au shell ou au code.
+Pour une interaction graphique, laissez la fenêtre visible. Ava demande l’autorisation d’inspecter ses contrôles accessibles, puis une seconde autorisation décrivant le contrôle et l’action. Vérifiez le nom du processus, la fenêtre et le libellé. Selon le contrôle, Ava peut invoquer, basculer, sélectionner, cliquer au centre ou envoyer une flèche ciblée. Les titres et libellés proviennent des applications et peuvent être trompeurs. Refusez en cas de doute. Aucun accès libre au clavier, aux coordonnées, au shell ou au code.
 
 Voir [le protocole de généralisation et les résultats](evaluation/README.md).
 
-## Exemples
+## Musique, applications et jeux
+
+Le contrôle musical passe par les sessions multimédias Windows. La confirmation indique le lecteur ciblé. Après une commande réussie, Ava privilégie ce même lecteur pendant une minute si aucun autre lecteur n’est demandé. Cela évite de changer de lecteur après une pause. Si deux sessions correspondent au même nom, précisez le lecteur. Les commandes de lecture et les changements de piste sont vérifiés par relecture du statut et des métadonnées.
+
+Les applications et les jeux sont cherchés dans le catalogue Windows. Une abréviation par premiers mots est acceptée si elle ne correspond qu’à une entrée. Ouvrir un lanceur ne garantit pas que le jeu est démarré. Une fermeture envoie une demande de fermeture normale à la fenêtre que vous avez confirmée. Ava ne tue pas le processus. Un jeu peut demander de sauvegarder ou refuser la fermeture.
+
+## Objectifs à essayer
+
+La disponibilité des capacités et les décisions du modèle déterminent le résultat. Vérifiez la proposition avant de l’autoriser.
 
 | Demande | Effet attendu |
 |---|---|
 | Ouvre Visual Studio Code et la calculatrice | Deux demandes de lancement auprès de Windows |
 | Ouvre Spotify, baisse le volume à 30 % et lance Visual Studio Code | Trois actions indépendamment validées |
-| Piste suivante / reprends la musique / coupe le son | Commandes directes sans inférence |
+| Piste suivante / reprends la musique / coupe le son | Contrôle de la session ou du volume |
 | Baisse la luminosité | Réduction de 10 points sur le premier écran compatible |
 | Quelle musique est en cours ? | Métadonnées de la session multimédia Windows |
 | Cherche Daft Punk sur Spotify | Recherche uniquement |
@@ -78,29 +86,29 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 .\dist\Ava\Ava.exe --check
 ```
 
-PyInstaller produit une distribution en dossier, sans console, non signée. Le diagnostic utilise un stockage temporaire, exécute des lectures Windows et des essais de voix en mémoire et écrit `%LOCALAPPDATA%\Ava\check.json`. Inspectez aussi les champs de résultats et d’intentions. Le mode diagnostic utilise les modèles du chemin par défaut. Il ne déclenche pas les commandes transcrites.
+PyInstaller produit une distribution en dossier, sans console, non signée. Le diagnostic utilise un stockage temporaire, exécute des lectures Windows et des essais de voix en mémoire et écrit `%LOCALAPPDATA%\Ava\check.json`. Inspectez aussi les champs de résultats et de transcription. Le mode diagnostic utilise les modèles du chemin par défaut. Il ne déclenche pas les commandes transcrites.
 
 ## Routines et mémoire
 
-Dans **Réglages → Routines**, sélectionnez **Nouvelle routine**. L’exemple modifiable « mode travail » ouvre VS Code et quow.fr, règle le volume et crée un minuteur. La liste sous l’éditeur donne les paramètres de chaque outil. Utilisez **Enregistrer** puis dites « lance mode travail ». **Tester** enregistre et exécute réellement après confirmation. Chaque étape est validée de nouveau au moment de l’exécution. Les routines s’arrêtent sur échec. Pour ouvrir un projet, ajoutez une étape de ce type après avoir autorisé son dossier.
+Dans **Réglages → Routines**, sélectionnez **Nouvelle routine**. L’exemple modifiable « mode travail » ouvre VS Code et quow.fr, règle le volume et crée un minuteur. La liste sous l’éditeur donne les paramètres de chaque outil. Utilisez **Enregistrer** puis dites « mode travail ». **Tester** enregistre et exécute réellement après confirmation. Chaque étape est validée de nouveau au moment de l’exécution. Les routines s’arrêtent sur échec. Pour ouvrir un projet, ajoutez une étape de ce type après avoir autorisé son dossier.
 
 ```json
 {"name":"ouvrir_fichier","arguments":{"chemin":"D:\\Projets\\MonProjet"}}
 ```
 
-Les souvenirs sont des faits explicites, par exemple un nom, des applications ou sites fréquents et des préférences. La préférence « réponses courtes » réduit la longueur demandée au modèle. Les faits ne deviennent pas des instructions exécutables. Utilisez les favoris et routines pour définir des alias d’action. Ava ne collecte pas automatiquement les habitudes. L’onglet Mémoire permet de chercher et supprimer les faits et de supprimer des rappels. Ava doit tourner pour les notifications. Les rappels échus pendant un arrêt sont repris au lancement. Les alarmes ne réveillent pas Windows.
+Les souvenirs sont des faits explicites, par exemple un nom, des applications ou sites fréquents et des préférences. Les préférences récentes sont fournies au modèle comme données. Les faits ne deviennent pas des instructions exécutables. Utilisez les favoris et routines pour définir des alias d’action. Ava ne collecte pas automatiquement les habitudes. L’onglet Mémoire permet de chercher et supprimer les faits et de supprimer des rappels. Ava doit tourner pour les notifications. Les rappels échus pendant un arrêt sont repris au lancement. Les alarmes ne réveillent pas Windows.
 
 ## Données, autorisations et limites
 
 - Réglages, rappels, faits et routines dans `%LOCALAPPDATA%\Ava` sous forme de JSON et SQLite locaux non chiffrés. L’historique des échanges et des outils est limité à la session. Le journal rotatif indique les erreurs et la réception de la première trame du micro, sans enregistrer son contenu. Les échantillons micro restent en mémoire. Les captures explicitement autorisées vont dans le sous-dossier Captures.
 - Évitez les secrets. Le détecteur d’informations sensibles est heuristique. Aucun compte externe ni secret d’API n’est requis. Les requêtes d’inférence vont à l’adresse de boucle locale. Le navigateur, Spotify et les applications ouvertes ont leurs propres politiques réseau.
-- La politique demande confirmation pour la fermeture de fenêtre, l’alimentation, le presse-papiers, les captures, la manipulation de fichiers, la suppression d’un souvenir ou d’une alerte. Il n’existe aucun outil de shell, d’élévation, de suppression de fichier ou d’écrasement. Les déplacements concernent les documents et médias pris en charge sur un même volume sans changement d’extension.
+- La politique demande confirmation pour les modifications locales, les lectures privées, chaque interaction graphique et les actions externes. Le consentement expire en 60 secondes. Il n’existe aucun outil de shell, d’élévation, de suppression de fichier ou d’écrasement. Les déplacements concernent les documents et médias pris en charge sur un même volume sans changement d’extension, ainsi que les dossiers vides.
 - Le modèle local reçoit les statuts, certaines mesures, les noms de programmes découverts et les libellés de contrôles autorisés. Les chemins issus de recherches, les valeurs des champs éditables et le contenu du presse-papiers restent hors des observations. Les actions affichent les retours du registre. Un lancement transmis ne prouve pas qu’une application est prête. Une recherche de musique ne prouve pas qu’un morceau est en lecture.
 - La lecture d’un morceau précis par son identifiant nécessiterait une intégration facultative de contrôle Spotify avec autorisation OAuth, appareil de lecture disponible et compte compatible. Elle n’est pas incluse. Aucune intégration de messagerie, d’achat ou de cloud n’est activée.
 
 ## Ressources et extension
 
-Whisper Base fonctionne à la demande sur CPU INT8 avec filtrage vocal. Le profil Économie réduit les fils de calcul et libère les modèles après utilisation. Performance accroît le parallélisme CPU. Le mode CUDA ne tente d’utiliser que les petites variantes quand la mémoire libre mesurée dépasse 3 500 Mio, avec retour CPU en cas d’échec et libération après dictée. Ce seuil est une précaution et ne réserve pas de VRAM. Gardez CPU pendant vos jeux. Le maintien Ollama est configurable, par exemple 5m, 0 ou -1. Libérer le modèle peut affecter d’autres clients du même serveur.
+Sur ce PC, Whisper Small fonctionne à la demande sur CPU INT8 avec filtrage vocal. Une installation neuve utilise Base par défaut. Pour changer de modèle installé, ouvrez **Réglages → Audio → Modèle Whisper**. Voir [la comparaison des dictées](VALIDATION.md). Le profil Économie réduit les fils de calcul et libère les modèles après utilisation. Performance accroît le parallélisme CPU. Le mode CUDA ne tente d’utiliser que les petites variantes quand la mémoire libre mesurée dépasse 3 500 Mio, avec retour CPU en cas d’échec et libération après dictée. Ce seuil est une précaution et ne réserve pas de VRAM. Gardez CPU pendant vos jeux. Le maintien Ollama est configurable, par exemple 5m, 0 ou -1. Libérer le modèle peut affecter d’autres clients du même serveur.
 
 Le point de composition est `ava/runtime.py`. Chaque module de `ava/tools` fournit `install(reg)`. Le décorateur `@reg.tool()` construit le schéma Pydantic à partir des annotations et de la documentation. Ajoutez d’abord les autorisations dans `ava/permissions.py`. Réservez `parallel=True` aux lectures indépendantes et `private=True` aux résultats privés. Le protocole `Provider` de `ava/provider.py` isole l’adaptateur Ollama. L’agent est limité à douze actions par demande et à un nombre de tours configurable. Il n’y a pas de serveur Ava à démarrer.
 

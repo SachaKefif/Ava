@@ -70,6 +70,7 @@ STATES = {
     "idle": "En veille",
     "listening": "J’écoute…",
     "transcribing": "Transcription…",
+    "observing": "Observation…",
     "thinking": "Réflexion…",
     "executing": "Action en cours…",
     "speaking": "Réponse…",

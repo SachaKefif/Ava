@@ -20,6 +20,13 @@ def test_desktop(tmp_path):
     prefs = Preferences(c)
     assert "Diagnostic" in [prefs.tabs.tabText(i) for i in range(prefs.tabs.count())]
     assert prefs.fields["model"].currentText() == "qwen2.5:7b"
+    from unittest.mock import Mock
+
+    c.agent.provider = Mock()
+    c.agent.provider.chat.side_effect = [
+        {"tool_calls": [dict(function=dict(name="systeme", arguments={"info": "heure"}))]},
+        {"content": "fin"},
+    ]
     assert c.submit("quelle heure est-il ?")
     for i in range(120):
         app.processEvents()
@@ -54,7 +61,9 @@ def test_audio_preferences_keep_independent_devices_and_require_consent(tmp_path
     internal = Endpoint("mic", "Microphone Array", True, integrated=True, transport_known=True)
     headset = Endpoint("bt", "Bluetooth headset", True, bluetooth=True, transport_known=True)
     output = Endpoint("stereo", "Bluetooth headphones Stereo", False, bluetooth=True)
-    monkeypatch.setattr(settings, "endpoints", lambda direction: [headset, internal] if direction else [output])
+    monkeypatch.setattr(
+        settings, "endpoints", lambda direction: [headset, internal] if direction else [output]
+    )
     c = Controller(Settings(muted=True, speech=False, speaker=output.id), tmp_path)
     prefs = Preferences(c)
     try:

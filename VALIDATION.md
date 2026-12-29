@@ -1,47 +1,99 @@
-# Validation locale d’Ava
+# Ava en usage quotidien
 
-Les chiffres ci-dessous documentent la version française antérieure. Pour le moteur actuel, consulter [la validation de l’agent Windows](evaluation/README.md). Voir aussi [l’audit du routage](AUDIT.md).
+Mesures locales du 29 décembre 2026 sous Windows 11, RTX 4060 Laptop 8 Go, Ollama et Qwen2.5 7B. Les trois niveaux de mesure sont distincts. Un réveil peut réussir alors que la dictée échoue. Un appel bien choisi peut échouer sur la machine. Les résultats d’exécution ci-dessous utilisent des demandes écrites en français et un contrôle indépendant de l’état Windows. Ils excluent la dictée et le délai humain de confirmation.
 
-Mesures du 29 décembre 2026 sur ce PC Windows 11 x64 avec Python 3.11.0, Ryzen 7 7435HS et GeForce RTX 4060 Laptop GPU. Les résultats sont des observations de développement sur un ordinateur en cours d’utilisation, sans protocole de laboratoire.
+## Ouvrir et fermer une application ou un jeu
 
-## Tests reproductibles
+| Demande | Vérification | Temps |
+|---|---|---:|
+| Ouvre la calculatrice. | Nouvelle fenêtre du paquet Calculatrice | 2,16 s |
+| Ferme la calculatrice. | Disparition de cette fenêtre | 1,45 s |
+| Lance le jeu Solitaire. | Nouvelle fenêtre de Microsoft Solitaire Collection | 4,38 s |
+| Ferme le jeu Solitaire. | Disparition de cette fenêtre | 1,94 s |
 
-Dans PowerShell depuis D:\Ava, les commandes suivantes utilisent la configuration locale par défaut et n’exécutent aucune action système destructive.
+Quatre objectifs atteints sur quatre. Le banc refuse d’intervenir sur une instance préexistante. Il vérifie le paquet Windows et le processus, y compris derrière une fenêtre hôte du Store. Il autorise uniquement une ouverture attendue puis la fermeture normale de la fenêtre créée. Aucun processus n’est tué. L’apparition d’une fenêtre ne prouve ni le début d’une partie ni le fonctionnement avec Steam, Epic ou un autre lanceur.
 
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pip check
-& $python -m pytest -q
-& $python -m scripts.intent_benchmark
-& $python -m scripts.voice_audit
-& $python -m scripts.voice_audit --slower
-& $python -m scripts.wake_eval
-& $python -m scripts.benchmark
-.\dist\Ava\Ava.exe --check
-```
+## Changer de musique
 
-## Mesures
+Un lecteur Windows réel, isolé et muet, expose trois pistes silencieuses aux commandes multimédias de Windows. Le banc vérifie l’index de piste et l’état de lecture. Il refuse toute action visant un autre lecteur. La session Spotify personnelle n’a pas servi de cible. Chaque essai commence sans historique de dialogue. Le lecteur et la file de lecture restent ouverts.
 
-| Vérification | Résultat |
-|---|---|
-| Dépendances Python | Aucun conflit signalé par pip check |
-| Tests automatisés au moment de la reconstruction | 211 réussites |
-| Commandes locales, outil et paramètres | 103/103 |
-| Premier étage Vosk, échantillons synthétiques | 3 déclenchements attendus, 2 rejets attendus, tous corrects |
-| Dictée et routage des neuf commandes avec « OK Ava » | 9/9 à chaque débit (1,05 et 0,94) |
-| Dictée et routage des mêmes demandes au bouton | 9/9 à chaque débit |
-| Voix française SAPI détectée | 1 |
+| Demande | État obtenu | Temps |
+|---|---|---:|
+| Passe à la musique suivante. | Piste 2 en lecture | 1,69 s |
+| Reviens au titre précédent. | Piste 1 en lecture | 1,47 s |
+| Mets la musique en pause. | Piste 1 en pause | 1,34 s |
+| Relance la lecture. | Piste 1 en lecture | 1,25 s |
+| J’en ai assez de ce morceau, passe au suivant. | Piste 2 en lecture | 1,52 s |
+| C’était mieux avant, tu peux remettre le morceau précédent ? | Piste 1 en lecture après une tentative d’inspection | 3,44 s |
+| Change de musique, celle-ci ne me plaît pas. | **Échec**, aucune action, piste 1 inchangée | 1,51 s |
+| Retourne à la chanson d’avant. | Piste 1 en lecture | 1,50 s |
+| Tu peux suspendre le morceau en cours ? | Piste 1 en pause | 1,48 s |
+| Remets la musique, s’il te plaît. | Piste 1 en lecture | 1,39 s |
 
-Sur trois essais synthétiques « OK Ava, quelle heure est-il ? », la détection a eu lieu après 1,28 s, 1,20 s et 1,20 s de signal, dont 0,30 s de silence initial. Le temps de calcul entre la fin de capture et la disponibilité de la réponse audio complète a été de 1,31 s, 0,76 s et 0,83 s. Piper était déjà chargé. Les valeurs excluent le silence de fin de commande et la lecture réelle. Sur cinq essais texte par commande, les médianes de traitement ont été de 0,9 ms pour la batterie, 68,4 ms pour le GPU et 21,1 ms pour le volume.
+Neuf objectifs atteints sur dix, médiane 1,49 s sur les dix essais. Les quatre dernières formulations ont été réservées à la passe finale, avec trois réussites. Dans le septième cas le modèle n’a émis aucun appel. L’appel direct de diagnostic a ensuite changé la piste pour rétablir l’état initial du huitième essai. Cette correction est exclue du score. Les confirmations du banc sont strictement limitées au lecteur de test et à l’effet attendu. Dans Ava, une confirmation reste nécessaire pour chaque changement.
 
-Le banc vocal utilise des clips générés localement. Il ne modifie aucun réglage système et ne lance pas les applications demandées. Ces résultats ne mesurent ni la voix de l’utilisateur, ni le taux de fausses activations sur une journée.
+## Distinguer une mauvaise décision d’une erreur de dictée
 
-## Exécutable et session Windows
+La sonde textuelle a obtenu les propositions attendues sur 9/9 demandes, avec une médiane de 1,41 s. Trois lectures de l’heure ont renvoyé la date et l’heure du PC. Les six propositions concernant Spotify, la piste suivante, le volume et la calculatrice ont été bloquées avant effet. Le catalogue Windows contenait Spotify et la calculatrice. Une proposition de lancement de Spotify ne démontre aucun changement de lecture.
 
-Le diagnostic du binaire reconstruit a terminé avec le code 0. Le rapport confirme les 27 outils enregistrés, la fenêtre invisible en veille, le rendu animé, la demande d’heure au clavier, la trace et les deux intentions vocales synthétiques (heure et ouverture de Spotify). Les deux identifiants Store de Spotify et de la calculatrice ont été retrouvés.
+Pour comparer les dictées, Piper a synthétisé 16 demandes avec « OK Ava ». Le détecteur en a transmis 15. Les mêmes échantillons acceptés ont été soumis aux deux modèles Faster Whisper sur CPU INT8. L’égalité porte sur les mots après normalisation de casse, d’accents et de ponctuation. Une faute d’accord suffit à perdre un point. La première dictée inclut le chargement. Les médianes excluent la première dictée. La charge du PC peut varier.
 
-La commande enregistrée dans la clé Run du compte Windows est « D:\Ava\dist\Ava\Ava.exe --tray ». Après lancement, la première trame audio du vrai micro a été reçue à 16 kHz et le détecteur français chargé. Une seconde invocation de cette commande depuis le dossier système s’est terminée avec le code 0, sans seconde instance persistante. Un essai séparé avec un flux simulé et les vrais décodeurs a validé deux réveils successifs dans un même cycle d’écoute.
+| Whisper | Transcriptions exactes | Première dictée | Médiane à chaud |
+|---|---:|---:|---:|
+| Base | 8/15 | 1,10 s | 0,58 s |
+| Small | 9/15 | 3,26 s | 1,91 s |
 
-## Vérification de l’écoute
+Sur ces extraits, Small a rétabli la question de l’heure et a déformé le nom Minecraft. Les deux ont mal transcrit la pause et la piste précédente. Une autre synthèse de « Ouvre Spotify » a donné « Ouvres pour tu filles » avec Base. Les réalisations de synthèse varient entre exécutions.
 
-Ouvrez une session Windows et attendez l’état « En veille · OK Ava » sur l’icône de la zone de notification. Une entrée dans le journal local confirme la réception d’une première trame après ouverture du microphone. Dites « OK Ava, quelle heure est-il ? », attendez la fin de la réponse, puis répétez. Vérifiez le microphone sélectionné si Windows a changé de périphérique audio par défaut. La qualité de détection dans le bruit, la reprise après veille prolongée, la lecture physique et le démarrage après un redémarrage complet restent à vérifier en conditions réelles.
+## Du réveil à la première action proposée
+
+Une deuxième série compare la décision de Qwen2.5 7B à température zéro sur les mêmes signaux pour les deux dictées. Le banc présente seulement la dictée au modèle. Il refuse les effets, écarte les lectures de catalogue et de bureau, et compare le nom et l’argument principal de la première proposition restante à une étiquette externe. Une clarification ne vaut aucun point. Les 16 demandes sont comptées, y compris « Tu peux couper la musique ? » rejetée au réveil. Ce sont des cas de diagnostic, pas un jeu inédit.
+
+| Groupe de demandes | Base | Small |
+|---|---:|---:|
+| Spotify, Calculatrice et Solitaire, ouvertures et fermetures | 5/5 | 5/5 |
+| Piste suivante, pause et reprise | 2/3 | 3/3 |
+| Heure, Discord, piste précédente et Minecraft | 1/4 | 2/4 |
+| Écouter autre chose, monter le son, couper la musique et identifier le titre | 2/4 | 2/4 |
+| **Total des premières propositions attendues** | **10/16** | **12/16** |
+
+Small gagne sur l’heure, Discord et la pause. Il perd sur Minecraft, transcrit « Lansminkraft ». La piste précédente devient « Pas sous titre précédent » avec les deux modèles. « Je voudrais écouter autre chose » a été correctement transcrit deux fois sans appel. Pour cette demande ouverte, le banc attend la piste suivante, même si une précision sur les goûts serait légitime. Les variations de synthèse et les petits effectifs limitent la portée des chiffres. Deux premières passes non appariées sur les huit premières phrases avaient donné 5/8 et 7/8 avec les réglages enregistrés.
+
+Sur ce poste, Small est maintenant actif sur CPU pour privilégier les actions usuelles, avec un surcoût médian de dictée de 1,34 s dans la première comparaison. Pour retrouver la dictée plus rapide, choisir **Réglages → Audio → Modèle Whisper → base**, puis **Appliquer**. Le modèle de raisonnement reste Qwen2.5 7B.
+
+## Autres contrôles
+
+- 117 tests Pytest réussis en 6,35 s lors de la dernière passe. Ruff a validé le code et le format des 77 fichiers Python contrôlés. Les tests isolés utilisent des doubles pour les refus, annulations, erreurs et limites. Leur nombre ne représente pas un taux de réussite en conditions réelles.
+- Les API Windows ont fourni l’heure, le processeur, le GPU, la batterie, la mémoire, les disques, le volume, la luminosité, la session média et le catalogue d’applications. Une application absente a donné l’erreur attendue. Ces lectures ne testent aucun changement physique.
+- PyInstaller a produit D:\Ava\dist\Ava\Ava.exe avec son dossier _internal. Le diagnostic de cet exécutable a confirmé la veille invisible, le rendu transparent animé sur NVIDIA, UI Automation, les 31 outils enregistrés, le micro intégré disponible, la requête textuelle et le diagnostic de session. Le journal de fonctionnement a confirmé la réception de trames à 16 kHz depuis le micro intégré. Aucun test de qualité stéréo Bluetooth n’en découle.
+- En cours de développement, sur [la série réservée de généralisation](evaluation/README.md), Qwen2.5 7B a atteint 7 objectifs sur 10 contre 1 sur 10 pour Qwen3 4B. Les interactions graphiques dans ce banc isolent la capacité à observer une interface inconnue et à vérifier son état. Les chiffres ne prédisent pas le contrôle d’un jeu ou d’un lecteur grand public.
+- Avec les seuils de ce PC, [le test de réveil](WAKE_WORD.md) a accepté 28/30 positifs synthétiques et 4/30 expressions proches. Aucun réveil sur les deux passages de 1 978,84 secondes de lecture française avec et sans bruit. Une validation avec la voix de l’utilisateur, son micro, ses enceintes et les bruits de jeu reste nécessaire. La calibration est dans Réglages → Audio.
+
+## Reproduire sur ce poste
+
+Depuis D:\Ava dans PowerShell, avec Ollama et les modèles locaux disponibles. Le test d’applications ouvre réellement deux fenêtres et demande leur fermeture. Les tests vocaux utilisent des signaux en mémoire. Aucun modèle de dictée n’est téléchargé à l’exécution.
+
+    $p = '.\.venv\Scripts\python.exe'
+    & $p -m pytest -q
+    & $p -m scripts.check_windows
+    & $p -m scripts.text_probe
+    & $p -m scripts.check_daily_apps
+    & $p -m scripts.compare_speech
+    & $p -m scripts.daily_voice
+
+Sur une nouvelle installation, ajouter le modèle optionnel avec la commande suivante avant la comparaison.
+
+    & $p scripts\models.py --whisper small
+
+Pour le lecteur de test, installer au besoin ses dépendances complémentaires dans un dossier isolé. Le lecteur muet peut momentanément devenir la session multimédia courante de Windows.
+
+    uv pip install --python $p --target .cache\player winrt-Windows.Media.Playback winrt-Windows.Media.Core winrt-Windows.Media winrt-Windows.Media.Control
+    $previous = $env:PYTHONPATH
+    try {
+        $env:PYTHONPATH = '.cache\player;.'
+        & $p -m scripts.check_playback
+    } finally {
+        $env:PYTHONPATH = $previous
+    }
+
+Voir aussi [l’audit et les primitives](AUDIT.md) et [l’installation, la compilation et les réglages](README.md).

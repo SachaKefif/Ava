@@ -77,10 +77,6 @@ class Store:
 
     def match(self, text):
         name = normal(text)
-        for prefix in ("lance ", "demarre ", "active "):
-            if name.startswith(prefix):
-                name = name[len(prefix) :]
-                break
         rows = self.query("SELECT steps FROM routines WHERE name=?", (name,))
         if rows:
             return [Call.model_validate(x) for x in json.loads(rows[0][0])]
@@ -109,6 +105,7 @@ class Store:
         @reg.tool(private=True)
         def memoriser(texte: Text):
             """Retenir un fait ou une préférence explicitement demandé."""
+            reg.checkpoint()
             self.remember(texte)
             return "Je m’en souviendrai."
 
@@ -120,10 +117,22 @@ class Store:
                 or "Aucun souvenir correspondant."
             )
 
+        def bind_fact(args):
+            facts = self.facts()
+            if not facts:
+                raise Failure("Souvenir introuvable.")
+            key = args["identifiant"] or facts[0][0]
+            if key not in dict(facts):
+                raise Failure("Souvenir introuvable.")
+            return {"identifiant": key}, {"identifiant": key, "souvenir": dict(facts)[key]}
+
+        reg.prepare["oublier"] = bind_fact
+
         @reg.tool(private=True)
         def oublier(identifiant: int = 0):
             """Oublier un souvenir par numéro, ou le dernier pour 0."""
             facts = self.facts()
+            reg.checkpoint()
             if not facts or not self.forget(identifiant or facts[0][0]):
                 raise Failure("Souvenir introuvable.")
             return "Souvenir supprimé."
@@ -157,6 +166,7 @@ class Store:
         @reg.tool()
         def annuler_rappel(identifiant: int):
             """Supprimer un rappel par numéro."""
+            reg.checkpoint()
             if not self.query("DELETE FROM alerts WHERE id=? RETURNING id", (identifiant,)):
                 raise Failure("Rappel absent.")
             return "Rappel supprimé."

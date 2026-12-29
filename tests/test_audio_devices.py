@@ -70,7 +70,12 @@ def test_persistence_and_migration(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "name,bus,chain,expected",
     [
-        ("Microphone Array (Realtek Audio)", "SWD", ["SWD\\MMDEVAPI\\x", "HDAUDIO\\FUNC_01"], (False, True)),
+        (
+            "Microphone Array (Realtek Audio)",
+            "SWD",
+            ["SWD\\MMDEVAPI\\x", "HDAUDIO\\FUNC_01"],
+            (False, True),
+        ),
         ("Réseau de microphones", "INTELAUDIO", [], (False, True)),
         ("Microphone Array", "SWD", ["BTHHFENUM\\DEV_ABC"], (True, False)),
         ("Microphone (Headset)", "SWD", ["BTHENUM\\ABC"], (True, False)),
@@ -95,9 +100,13 @@ def test_output_default_is_multimedia_not_microphone(monkeypatch):
         calls.append((flow, role))
         return SimpleNamespace(GetId=lambda: STEREO.id)
 
-    monkeypatch.setattr(devices, "audio_utilities", lambda: SimpleNamespace(
-        GetDeviceEnumerator=lambda: SimpleNamespace(GetDefaultAudioEndpoint=endpoint)
-    ))
+    monkeypatch.setattr(
+        devices,
+        "audio_utilities",
+        lambda: SimpleNamespace(
+            GetDeviceEnumerator=lambda: SimpleNamespace(GetDefaultAudioEndpoint=endpoint)
+        ),
+    )
     settings = cfg(mic=INTERNAL.id)
     assert devices.speaker_id(settings) == STEREO.id
     assert calls == [(0, 1)]
@@ -126,8 +135,11 @@ def fake_audio(monkeypatch, opened, closed, ready, available):
     fake = SimpleNamespace(stream=stream, frames=frames, IAudioCaptureClient=object())
     monkeypatch.setitem(sys.modules, "ava.audio.wasapi", fake)
     import ava.audio
+
     monkeypatch.setattr(ava.audio, "wasapi", fake, raising=False)
-    monkeypatch.setitem(sys.modules, "pythoncom", SimpleNamespace(CoInitialize=lambda: None, CoUninitialize=lambda: None))
+    monkeypatch.setitem(
+        sys.modules, "pythoncom", SimpleNamespace(CoInitialize=lambda: None, CoUninitialize=lambda: None)
+    )
 
 
 @pytest.mark.parametrize("mode", ["mute", "close", "wake_off"])
@@ -175,10 +187,12 @@ def test_disconnection_never_reopens_bluetooth(monkeypatch):
     available = [INTERNAL, BT]
     fake_audio(monkeypatch, opened, closed, ready, available)
     import ava.audio
+
     def disconnected(_, stop, size):
         available.remove(INTERNAL)
         raise OSError("device removed")
         yield
+
     monkeypatch.setattr(ava.audio.wasapi, "frames", disconnected)
     listener = capture.Listener(cfg(), lambda k, v: errors.append(k), lambda *_: None, Event())
     # Direct capture attempts let us check the actual endpoint without sleeping through retry delay.
@@ -203,8 +217,10 @@ def test_push_to_talk_only_opens_selected_mic_until_end(monkeypatch):
 
     monkeypatch.setattr(ava.audio.wasapi, "frames", utterance)
     listener = capture.Listener(
-        cfg(wake=False, mic=USB.id), lambda *_: None,
-        lambda audio, woken: submissions.append((audio, woken)), Event(),
+        cfg(wake=False, mic=USB.id),
+        lambda *_: None,
+        lambda audio, woken: submissions.append((audio, woken)),
+        Event(),
     )
     listener.trigger.set()
     listener.capture()

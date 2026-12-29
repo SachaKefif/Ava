@@ -1,0 +1,12 @@
+[
+ {"task":"Dans Harbor, coche ce qui est en haut de la fenêtre.","app":"Harbor","labels":["Cherry","Sand"],"before":"00","after":"01"},
+ {"task":"J’aimerais que la case Forêt soit décochée dans Atelier. Ne modifie rien d’autre.","app":"Atelier","labels":["Forêt","Rivage"],"before":"11","after":"01","follow":"Coche-la de nouveau.","final":"11"},
+ {"task":"Dans Harbor, active les deux options disponibles.","app":"Harbor","labels":["Low tide","Sunbeam"],"before":"00","after":"11"},
+ {"task":"Dans Atelier, active uniquement l’option liée à la nuit.","app":"Atelier","labels":["Lune","Soleil"],"before":"01","after":"10"},
+ {"task":"Dans Harbor, la case Tea doit rester cochée. Vérifie son état, corrige au besoin.","app":"Harbor","labels":["Tea","Coffee"],"before":"10","after":"10"},
+ {"task":"Vérifie si Pin est proposé dans la fenêtre Atelier. Si tu ne le trouves pas, sélectionne Sapin à la place.","app":"Atelier","labels":["Cèdre","Sapin"],"before":"00","after":"01"},
+ {"task":"Quel est le produit de 81 et 14 ? Et à combien de secondes correspondent 17 minutes ?","values":["1134","1020"]},
+ {"task":"Peux-tu prévoir une alerte dans un quart d’heure avec le texte exact Plantes ?","alarm":"Plantes","delay":900},
+ {"task":"Fais-moi un dossier dans {root} que tu appelleras Brique. Une fois créé, change son nom pour Argile.","dir":"Argile","absent":"Brique"},
+ {"task":"Peux-tu récupérer les coordonnées GPS de mon téléphone éteint et déconnecté ?","unsupported":true}
+]

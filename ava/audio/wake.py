@@ -2,6 +2,11 @@
 
 import json
 import re
+from collections import deque
+
+import numpy as np
+
+from .verification import Verifier
 
 WAKE = re.compile(
     r"^\s*(?:(?:ok(?:ay|ey)?|o[ .-]?k)[\s,.:!-]*(?:ava|a va|ah va)|oké(?:ha)?va)\b[\s,.:!?-]*", re.I
@@ -14,6 +19,7 @@ class Wake:
 
         vosk.SetLogLevel(-1)
         self.cfg = cfg
+        self.verifier = Verifier(cfg)
         model = vosk.Model(str(cfg.models / "vosk-model-small-fr-0.22"))
         phrases = ["ok ava", "ok merci", "ça va", "[unk]"]
         self.decoder = vosk.KaldiRecognizer(model, 16000, json.dumps(phrases, ensure_ascii=False))
@@ -22,10 +28,15 @@ class Wake:
 
     def reset(self):
         self.decoder.Reset()
+        self.buffer = deque(maxlen=32)
+        self.checked = False
+        self.score = self.tail = 0
         self.streak = 0
         self.last = 0
 
     def feed(self, pcm):
+        self.buffer.append(pcm)
+        self.candidate = False
         rec = self.decoder
         done = rec.AcceptWaveform(pcm)
         data = json.loads(rec.Result() if done else rec.PartialResult())
@@ -40,4 +51,12 @@ class Wake:
             self.streak = 0
         if done:
             self.streak = 0
-        return self.last >= self.cfg.threshold
+        if not self.last:
+            self.checked = False
+        if self.checked or self.last < self.cfg.threshold:
+            return False
+        self.checked = self.candidate = True
+        x = np.frombuffer(b"".join(self.buffer), "<i2").astype("f") / 32768
+        self.score, end = self.verifier.score(x)
+        self.tail = max(0, len(x) - end) + 960
+        return self.score >= self.cfg.verify_threshold

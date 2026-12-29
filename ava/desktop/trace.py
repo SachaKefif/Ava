@@ -30,6 +30,18 @@ class Trace:
     def event(self, key, value):
         if key == "begin":
             self.start(value)
+        elif key == "activation":
+            a, b, hit = value
+            self.start("Réveil vérifié" if hit else "Candidat rejeté")
+            self.add("Vosk / acoustique", f"{a:.3f} / {b:.3f}")
+        elif key == "metric":
+            self.add("Durée · " + value[0], f"{value[1]:.1f} ms")
+        elif key == "verification":
+            name, code, fields = value
+            self.add("Vérification · " + name, code + " · " + ", ".join(fields))
+        elif key == "outcome":
+            status, n, ok = value
+            self.add("Fin", f"{status} · retours positifs {ok}/{n}")
         elif key == "asr":
             text, lang = value
             self.add(f"Whisper ({lang})", (text or "∅") if safe(text) else "Masqué")
@@ -42,9 +54,23 @@ class Trace:
             name, args, private = value
             raw = json.dumps(args, ensure_ascii=False)
             self.add("Outil", name)
+            if name == "agir_controle":
+                self.add(
+                    "Cible", str(args.get("reference", ""))[:8] + " · " + str(args.get("action", ""))[:14]
+                )
             self.add("Arguments", raw if not private and safe(raw) else "Masqués")
         elif key == "tool":
             result = value
+            if result.data and "controles" in result.data:
+                self.add(
+                    "Observation",
+                    [
+                        (r["reference"], r["type"], r["etat"], r["actions"])
+                        for r in result.data["controles"]
+                    ],
+                )
+            if result.data and "fenetres" in result.data:
+                self.add("Fenêtres visibles", len(result.data["fenetres"]))
             self.add(
                 f"Retour · {result.name} · {result.code} · {result.ms:.1f} ms",
                 result.text if not result.private and safe(result.text) else "Résultat privé",

@@ -28,8 +28,12 @@ def run():
 
         def approve(name, args):
             if name == "inspecter_interface":
-                return args["application"] == "AvaFixture"
-            return args.get("application") == "AvaFixture.exe" and args.get("controle") == "Apercu"
+                return args["application"] == "AvaFixture" and args.get("pid") == child.pid
+            return (
+                args.get("application") == "AvaFixture.exe"
+                and args.get("pid") == child.pid
+                and args.get("controle") in {"Apercu", "Gain"}
+            )
 
         reg = Registry(Policy(Settings(), approve))
         accessibility.install(reg)
@@ -52,8 +56,20 @@ def run():
             print(agent.ask("Dans la fenêtre AvaFixture, utilise le bouton intitulé Apercu."))
         else:
             result = call("inspecter_interface", application="AvaFixture")
-            target = next(t for t in result.data["controles"] if t["nom"] == "Apercu")
-            call("agir_controle", reference=target["reference"], action="activer")
+            target = next(
+                t
+                for t in result.data["controles"]
+                if t["nom"] == ("Gain" if "--keyboard" in sys.argv else "Apercu")
+            )
+            call(
+                "agir_controle",
+                reference=target["reference"],
+                action="droite"
+                if "--keyboard" in sys.argv
+                else "cliquer"
+                if "--pointer" in sys.argv
+                else "activer",
+            )
         for _ in range(20):
             if win32gui.GetWindowText(hwnd) == "Test termine":
                 return

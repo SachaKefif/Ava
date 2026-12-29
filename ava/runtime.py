@@ -5,10 +5,14 @@ from .registry import Registry
 from .tools import accessibility, files, media, utilities, windows
 
 
-def build(cfg, store, confirm=lambda *_: False, emit=lambda *_: None):
+def build(cfg, store, confirm=lambda *_: False, emit=lambda *_: None, vision=None):
     registry = Registry(Policy(cfg, confirm))
     for module in (windows, media, files, utilities, accessibility, store):
         module.install(registry)
+    if vision is not None:
+        from .perception import install_vision
+
+        install_vision(registry, vision)
     from .registry import Failure, Text
 
     @registry.tool()

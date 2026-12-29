@@ -7,6 +7,9 @@ class AvaFixture : Form {
         var b = new Button{Text="Apercu", Dock=DockStyle.Top};
         b.Click += (s,e) => f.Text="Test termine";
         f.Controls.Add(b);
+        var slider = new TrackBar{AccessibleName="Gain",Dock=DockStyle.Bottom,Value=4};
+        slider.ValueChanged += (s,e) => f.Text=slider.Value==5?"Test termine":"Autre valeur";
+        f.Controls.Add(slider);
         var timer = new Timer{Interval=30000};
         timer.Tick += (s,e)=>f.Close();
         timer.Start();

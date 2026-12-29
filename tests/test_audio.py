@@ -20,7 +20,7 @@ def test_preroll_and_silence():
 
 
 def test_phrase_guard():
-    assert not transcript("Okay, have a good day.", True)
+    assert transcript("Une commande inédite", True) == "Une commande inédite"
     assert transcript("OK, Ava, ouvre Spotify.", True) == "ouvre Spotify."
     assert transcript("ouvre Spotify", False) == "ouvre Spotify"
 
@@ -42,15 +42,15 @@ def test_invalid_microphone(monkeypatch):
     assert "mic_error" in events
 
 
-def test_joined_wake_and_near_misses():
-    from ava.commands import direct
+def test_no_listening_with_rejected_candidate():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
 
-    assert direct(transcript("Okéva, quelle aurait-il ?", True))[0].arguments == {"info": "heure"}
-    for negative in (
-        "Ok, merci beaucoup",
-        "Okay have a good day",
-        "Comment ça va ?",
-        "Ava ouvre Spotify",
-        "ouvre Spotify",
-    ):
-        assert not transcript(negative, True)
+    events = []
+    listener = Listener(Settings(), lambda k, v: events.append((k, v)), Mock(), Event())
+    listener.active_mic = SimpleNamespace(integrated=True, bluetooth=False)
+    listener.detector = Mock(candidate=True, score=0.15, last=0.99)
+    listener.detector.feed.return_value = False
+    listener.process([np.ones(FRAME) * 0.01] * 40)
+    assert ("state", "listening") not in events
+    listener.submit.assert_not_called()

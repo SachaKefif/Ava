@@ -17,6 +17,8 @@
   "muted": false,
   "wake": true,
   "threshold": 0.6,
+  "verify_threshold": 0.54,
+  "cooldown": 1.0,
   "noise": 150,
   "seconds": 18,
   "silence": 0.9,

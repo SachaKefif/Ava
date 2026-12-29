@@ -1,31 +1,45 @@
-# « OK Ava » en local
+# Activation locale « OK Ava »
 
-À la connexion Windows, Ava se place dans la zone de notification et attend les premières données du micro avant d’afficher « En veille · OK Ava ». Un seul détecteur [Vosk](https://alphacephei.com/vosk/models) utilise le modèle small-fr-0.22. Sa grammaire contient « ok ava » et des exemples proches à distinguer. En cas d’échec, Ava réessaie de charger le détecteur après dix secondes ou de rouvrir le micro après cinq secondes. Le réglage **Couper le micro** reste prioritaire et persiste entre les sessions.
+## Calibrer au poste
 
-Une trame dure 80 ms. Après détection, le système conserve jusqu’à 2,56 s de prélecture pour ne pas couper « OK Ava, ouvre Spotify ». Il attend la fin de parole et lance seulement alors Faster Whisper avec filtrage vocal. La transcription doit commencer par la formule reconnue. Une seconde passe peut vérifier certaines confusions phonétiques. Sans ce préfixe, aucune commande vocale issue de la détection n’est lancée. Le bouton Parler et le raccourci contournent volontairement le préfixe. L’écoute est suspendue pendant le traitement et la lecture, puis brièvement après la réponse.
+Dans **Réglages → Audio**, choisissez le micro intégré, activez la détection et appliquez. Rouvrez l’onglet et cliquez sur **Calibrer pendant 8 s**. Parlez à distance habituelle. Recommencez en laissant seulement le bruit et les médias habituels. La calibration n’exécute pas de demande et ne conserve aucun enregistrement. Elle mesure les maxima, sans entraîner une empreinte de votre voix.
 
-## Calibrer
+Le premier score mesure la stabilité des hypothèses Vosk ou la confiance des mots finaux. Le second compare le signal à des références acoustiques. Ce ne sont pas des probabilités. Les maxima peuvent venir de candidats différents. Valeurs initiales de 0,60 et 0,54. Augmentez le second seuil par petits pas en cas de faux réveils. Si le premier passe souvent et le second reste trop bas, baissez prudemment le second et refaites une mesure en présence de bruit. Une séparation insuffisante justifie l’usage de Ctrl + Alt + Espace, avec détection désactivée. Le réglage de reprise est initialement d’une seconde.
 
-1. Dans **Réglages → Audio**, choisissez le micro, activez la détection, réglez initialement le seuil sur **0,60** et appliquez. Réactivez le micro par clic droit sur l’icône de la zone de notification si nécessaire.
-2. Rouvrez Audio et cliquez sur **Calibrer pendant 8 s**. Attendez l’affichage du score. Dites « OK Ava » à votre distance habituelle. Pendant la mesure, le détecteur traite les trames sans lancer de dictée ni d’action. Le score maximal combine stabilité ou confiance du décodeur. Il ne représente pas une probabilité étalonnée.
-3. Répétez dans le silence puis avec les bruits habituels sans dire la formule. Choisissez un seuil supérieur aux scores des bruits et inférieur aux scores de vos essais positifs. Augmentez par pas de 0,05 en cas de faux départs. Diminuez en cas d’oublis. Appliquez. En cas de chevauchement, utilisez le raccourci.
-4. Si Ava coupe la fin des phrases, allongez le silence de fin. Si elle reste en écoute, augmentez le seuil de bruit. Whisper travaille déjà en français.
-5. Contrôlez avec « OK Ava, quelle heure est-il ? ». Vérifiez aussi des phrases proches sans commande et la présence de musique en fond. Le déclenchement seul du panneau ne prouve pas l’exécution d’une action.
+## Traitement et reconstruction
 
-## Évaluer et adapter sans entraînement
+Le flux WASAPI reste lié au périphérique sélectionné. Vosk français reçoit des trames de 80 ms quand le bruit de fond adaptatif est dépassé, puis une courte traîne. Une hypothèse contrainte n’est qu’une proposition. Le second étage compare un tampon de 2,56 s aux spectres de références positives et négatives, sur 24 bandes et sept échelles temporelles. Seule une proposition validée affiche la sphère. La fin estimée sert à isoler la commande avec 60 ms de marge. Les silences et une durée maximale ferment la demande. Les trames sont écartées pendant l’inférence et la synthèse, puis le détecteur est réinitialisé.
 
-Le script suivant fabrique des extraits de parole synthétiques en mémoire et mesure seulement le premier étage. Chaque ligne indique le résultat attendu, le résultat détecté, le temps audio jusqu’au déclenchement en ms, le pic observé avant arrêt et le temps de calcul hors lecture. Les résultats varient entre exécutions. Le second script teste aussi la transcription et le routage, sans exécuter les actions.
+Les références sont générées au premier usage si elles sont absentes. Pour reconstruire le fichier activation-v2.npz dans le répertoire de modèles configuré, quittez Ava et lancez depuis D:\Ava la commande suivante.
 
-```powershell
-Set-Location D:\Ava
-.\.venv\Scripts\python.exe -m scripts.wake_eval --threshold 0.60
-.\.venv\Scripts\python.exe -m scripts.check_pipeline
-```
+    .\.venv\Scripts\python.exe -m ava.audio.verification
 
-Pour un jeu d’évaluation personnel facultatif, préparez hors du dépôt deux sous-dossiers `positive` et `negative`. Placez-y des WAV mono PCM signé 16 bits, idéalement à 16 kHz. Un seul essai par fichier, avec un peu de silence avant et après. Avec l’accord des locuteurs, variez distance, accent, débit, pièce et bruit. Incluez des exemples proches (« OK, merci », « comment ça va ? », « OK, à vendredi »), de la télévision et des conversations sans invocation. Réservez des sessions ou locuteurs séparés pour tester après réglage. Ne partagez pas ces fichiers.
+La liste de préparation est dans ava/audio/verification.py. Piper français et, si disponible, SAPI synthétisent les références en mémoire. Seules les caractéristiques synthétiques sont écrites. Les réalisations de Piper peuvent varier entre exécutions. C’est un vérificateur de similarité, sans réseau de détection personnalisé entraîné sur plusieurs locuteurs réels. Un tel modèle mérite une comparaison si des enregistrements consentis deviennent disponibles. Il faudrait séparer les locuteurs entre apprentissage et validation, inclure des expressions proches, mélanger des bruits à différents rapports signal/bruit et comparer les rejets à taux de fausses activations égal. Aucun gain de cette option n’est présumé.
 
-```powershell
-.\.venv\Scripts\python.exe -m scripts.wake_eval --folder D:\CorpusAva --threshold 0.75
-```
+## Mesures du 29 décembre 2026
 
-Pour changer le vocabulaire, vérifiez la présence de chaque mot avec `Model.vosk_model_find_word`, adaptez la grammaire et relancez les évaluations positives et négatives. Gardez le contrôle indépendant du préfixe dans `transcript`. Un futur moteur entraîné devra fournir la même interface `reset()`, `feed(pcm)` et `last`. Cette procédure est un étalonnage et une évaluation, sans création de nouveaux poids. Ne déduisez pas un taux de faux positifs par heure à partir de quelques extraits courts.
+| Données | Candidats | Acceptés | Mesure |
+|---|---:|---:|---|
+| 30 nouvelles phrases positives synthétiques | 30 | 25 | 5 rejets, soit 16,7 % |
+| 30 nouvelles expressions proches synthétiques | 12 | 4 | 13,3 % de fausses acceptations |
+| 15 nouvelles répliques synthétiques | 0 | 0 | 0 sur 15 |
+| 70 sons système Windows, 189,14 s | 0 | 0 | aucun |
+| Silence 60 s et bruit blanc simulé 90 s | 0 | 0 | aucun |
+| Lecture humaine, 5 984,39 s | 146 | 0 | 0 observé par heure |
+| Même lecture avec bruit ajouté | 89 | 0 | 0 observé par heure |
+
+La lecture provient des parties 2 à 5 de [Boule de suif, enregistrement LibriVox](https://archive.org/details/bouledesuif_0904_librivox). Total traité 3 h 19 min 29 s, dont 1 h 39 min 44 s de parole distincte. Les deux passages ne sont pas indépendants. L’essai utilise le flux décodé directement, sans acoustique de la pièce. Aucun essai au micro d’une conversation naturelle, de musique ou de télévision ne permet encore de garantir ce taux en usage quotidien. Une bande sonore qui prononce réellement le mot de réveil peut l’activer.
+
+Sur le jeu de mise au point, la première version acceptait 17/24 positifs et 6/24 expressions proches. Après ajout de contre-exemples acoustiques synthétiques, 22/24 et 4/24. Les nouvelles phrases du tableau sont séparées de ces essais, avec la même famille de voix. La trame candidate positive prenait en moyenne 10,39 ms de calcul sur cette dernière série. La latence complète inclut la durée parlée. Deux phrases continues ont déclenché à 1 280 et 1 200 ms depuis le début de la piste, avec transcriptions « ouvre Spotify » et « Baisse le volume à 30% ». Aucun effet système n’a été exécuté à partir de ces clips.
+
+    .\.venv\Scripts\python.exe -m scripts.wake_study
+    .\.venv\Scripts\python.exe -m scripts.wake_study --blind
+    .\.venv\Scripts\python.exe -m scripts.wake_study .cache\neg2.mp3 .cache\neg3.mp3 .cache\neg4.mp3 .cache\neg5.mp3
+    .\.venv\Scripts\python.exe -m scripts.check_pipeline
+
+Les MP3 sont facultatifs, exclus de Git. Les fichiers source sont nommés bouledesuif_02_maupassant_64kb.mp3 à bouledesuif_05_maupassant_64kb.mp3. Le script indique le nombre de clips, les secondes, les candidats, les acceptations, les clips acceptés, le temps moyen de la trame candidate en millisecondes et le temps de calcul total en secondes.
+
+
+## Contrôle avec les réglages enregistrés
+
+La campagne principale utilise les valeurs par défaut. Une deuxième passe a repris les réglages de ce PC, seuil de détection 0,30, seuil acoustique 0,54 et bruit 50. Avec de nouvelles réalisations synthétiques, 28 réveils sur 30 ont été acceptés, ainsi que 4 expressions proches sur 30 et 0 réplique sur 15. Sur 1 978,84 secondes de lecture de la partie 2 puis le même extrait bruité, les 75 puis 39 propositions ont toutes été rejetées. Ces extraits recouvrent la première campagne et ne s’ajoutent pas à la durée indépendante. Pour répéter, ajouter --configured aux commandes de scripts.wake_study.

@@ -73,15 +73,20 @@ def check(app):
                 ("convertir", dict(valeur=1.0, source="km", cible="m")),
                 ("systeme", {"info": "batterie"}),
             ]:
-                r = c.agent.reg.execute(Call(name=tool, arguments=args), "", threading.Event())
+                r = c.agent.reg.execute(
+                    Call(name=tool, arguments=args), "Diagnostic local", threading.Event()
+                )
                 record(tool, r.code if r.ok or r.code == "failed" else r.text)
+            c.agent.reg.policy.confirm = lambda *_: False
             c.submit("quelle heure est-il ?")
-            for _ in range(100):
+            for _ in range(2400):
                 app.processEvents()
                 if not c.busy.is_set():
                     break
                 time.sleep(0.025)
             record("text", not c.busy.is_set() and " à " in c.panel.answer.toPlainText())
+            if not report["text"]:
+                record("text_detail", c.trace.text()[:1000])
             prefs.update_status()
             record(
                 "trace",
@@ -106,18 +111,26 @@ def check(app):
                 parts = [resample(x, hz) for x, hz in c.speech.chunks(text)]
                 record(key + "_tts_ms", round((time.perf_counter() - t) * 1000))
                 x = np.concatenate([np.zeros(4800), *parts, np.zeros(24000)]).astype("float32")
-                wake.reset()
-                hit = any(
-                    wake.feed((x[i : i + 1280] * 32767).astype("<i2").tobytes())
-                    for i in range(0, len(x), 1280)
-                )
-                record(key + "_wake", hit)
-                out = c.speech.transcribe(x, threading.Event(), True)
-                record(key + "_transcript", out)
-                from .audio.input import transcript
-                from .commands import direct
+                from types import SimpleNamespace
 
-                record(key + "_intent", [a.name for a in direct(transcript(out, True))])
+                from .audio.input import FRAME, Listener
+
+                clips = []
+                scores = []
+                listener = Listener(
+                    c.cfg.model_copy(update={"muted": False}),
+                    lambda k, v: scores.append(v[1]) if k == "activation" else None,
+                    lambda samples, verified: clips.append(samples) if verified else None,
+                    threading.Event(),
+                )
+                listener.detector = wake
+                listener.active_mic = SimpleNamespace(integrated=False, bluetooth=False, synthetic=True)
+                x = np.pad(x, (0, 64000))
+                listener.process(x[i : i + FRAME] for i in range(0, len(x) - FRAME, FRAME))
+                record(key + "_wake", bool(clips))
+                record(key + "_score", max(scores, default=0))
+                out = c.speech.transcribe(clips[0], threading.Event(), True) if clips else ""
+                record(key + "_transcript", out)
             orb.dispose()
             prefs.close()
             c.panel.tray.hide()

@@ -9,7 +9,6 @@ from tempfile import TemporaryDirectory
 
 from ava.config import Settings
 from ava.registry import Result
-from ava.routing import route
 from ava.runtime import build
 from ava.storage import Store
 
@@ -59,7 +58,7 @@ def evaluate(agent, phrase, expected):
     finally:
         reg.execute = execute
     elapsed = round(time.monotonic() - t, 2)
-    mode = route(phrase, {}).mode
+    mode = "ollama"
     good = [(r, a) for r, a in observed if r.ok]
     success = len(good) == len(expected) and all(
         any(matches(item, r, a) for r, a in good) for item in expected

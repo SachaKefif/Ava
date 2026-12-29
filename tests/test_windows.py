@@ -15,7 +15,7 @@ def test_fs(tmp_path):
     a.write_text("test")
 
     def run(name, **args):
-        return r.execute(Call(name=name, arguments=args), "", threading.Event())
+        return r.execute(Call(name=name, arguments=args), "test", threading.Event())
 
     assert run("chercher_fichiers", nom="CV", extension="txt").text == str(a)
     assert run("creer_dossier", chemin=str(tmp_path / "work")).ok
@@ -48,12 +48,15 @@ def test_web():
 
 
 def test_multistep_schema():
-    from ava.commands import direct
 
     reg = Registry(Policy(Settings(), lambda *_: False))
     for module in (windows, media, files):
         module.install(reg)
-    calls = direct("ouvre Spotify, baisse le volume à 30 % et lance Visual Studio Code")
+    calls = [
+        Call(name="ouvrir_application", arguments={"nom": "spotify"}),
+        Call(name="volume", arguments={"action": "set", "valeur": 30}),
+        Call(name="ouvrir_application", arguments={"nom": "visual studio code"}),
+    ]
     assert len(calls) == 3
     assert [reg.validate(c) for c in calls] == [
         dict(nom="spotify"),

@@ -4,7 +4,6 @@ from threading import Event
 import pytest
 
 from ava.agent import Agent
-from ava.commands import direct
 from ava.config import Settings
 from ava.permissions import Policy
 from ava.registry import Call, Cancelled, Percent, Registry
@@ -25,7 +24,7 @@ def message(*values):
 
 
 def make(*messages):
-    reg = Registry(Policy(Settings(), lambda *_: False))
+    reg = Registry(Policy(Settings(), lambda *_: True))
     hits = []
 
     @reg.tool()
@@ -46,8 +45,8 @@ def test_recovery_and_grounding():
 
 
 def test_duplicates():
-    a, hits = make(message(2, 2), message(2))
-    assert a.ask("ajuste") == "observé 2"
+    a, hits = make(message(2, 2), message(2), {"content": "fin"})
+    assert a.ask("ajuste").startswith("observé 2")
     assert hits == [2]
 
 
@@ -78,38 +77,22 @@ def test_cancel():
     assert time.monotonic() - t < 1
 
 
-@pytest.mark.parametrize(
-    "request_text,names",
-    [
-        ("OK Ava, ouvre Spotify.", "ouvrir_application"),
-        ("Ok Ava, Ouvres Spotify", "ouvrir_application"),
-        ("OK Ava, mets la musique en pause.", "media"),
-        ("OK Ava, baisse la luminosité", "luminosite"),
-        ("OK Ava, baisse le volume à 30 %.", "volume"),
-        ("OK Ava, quelle musique est en cours ?", "media"),
-        ("OK Ava, ouvre Visual Studio Code et la calculatrice.", "ouvrir_application ouvrir_application"),
-        ("OK Ava, ouvre fifa.fr.", "web"),
-        ("OK Ava, trouve mon dernier CV.", "chercher_fichiers"),
-        ("OK Ava, combien de batterie me reste-t-il ?", "systeme"),
-        ("OK Ava, rappelle-moi de travailler dans 30 minutes.", "rappel"),
-        ("OK Ava, souviens-toi que je préfère les réponses courtes.", "memoriser"),
-        ("OK Ava, quel est mon GPU?", "systeme"),
-        (
-            "ouvre Spotify, baisse le volume à 30 % et lance Visual Studio Code",
-            "ouvrir_application volume ouvrir_application",
-        ),
-        ("piste suivante", "media"),
-        ("piste précédente", "media"),
-        ("reprends la musique", "media"),
-        ("coupe le son", "volume"),
-        ("remets le son", "volume"),
-    ],
-)
-def test_command(request_text, names):
-    assert [c.name for c in direct(request_text)] == names.split()
-
-
 def test_strict():
     a, _ = make()
     for args in ({"value": "10"}, {"value": 120}, {"value": 30, "cmd": "x"}):
         assert not a.reg.execute(Call(name="niveau", arguments=args), "", Event()).ok
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ouvre Spotify",
+        "quelle heure est-il ?",
+        "mets la musique en pause",
+        "mon projet a besoin de lumière",
+    ],
+)
+def test_any_request_reaches_provider(text):
+    agent, hits = make(message(12), {"content": "fin"})
+    assert agent.ask(text) == "observé 12"
+    assert text in agent.provider.requests[0][-1]["content"] and hits == [12]

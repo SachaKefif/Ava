@@ -32,8 +32,8 @@ def test_permissions():
         with pytest.raises(PermissionError):
             p.authorize(name, {}, "capture clipboard oublie")
     p.confirm = lambda *_: True
-    for name in p.explicit:
+    for name in p.protected:
         with pytest.raises(PermissionError):
-            p.authorize(name, {}, "bonjour")
+            p.authorize(name, {}, "")
     assert sensitive("mon mot de passe est xyz")
     assert sensitive("remember my API key")

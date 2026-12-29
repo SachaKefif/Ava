@@ -108,66 +108,21 @@ class Speech:
         yield np.frombuffer(stream.GetData(), dtype="<i2").astype("float32") / 32768, 22050
 
     def decode(self, samples, cancel, woken):
-        from ..commands import direct
-        from .wake import WAKE
-
-        vocabulary = "Ava. L'heure, les applications, la musique, le volume, la calculatrice, Spotify."
-        from ..intents import ALIASES, negated
-        from ..intents import clean as normalize
-        from .input import transcript
-
-        def attempt(hint):
-            if cancel.is_set():
-                raise Cancelled()
-            segments, _ = self.stt.transcribe(
-                samples,
-                language="fr",
-                task="transcribe",
-                initial_prompt=hint,
-                beam_size=3,
-                temperature=0,
-                condition_on_previous_text=False,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 450, "speech_pad_ms": 350, "threshold": 0.35},
-            )
-            raw = " ".join(s.text.strip() for s in segments).strip()
-            self.emit("asr", (raw, "fr"))
-            if hint and (
-                hint.casefold() in raw.casefold()
-                or (len(raw.split()) > 2 and raw.casefold() in hint.casefold())
-            ):
-                raw = ""
-            return raw
-
-        def recognized(text):
-            calls = direct(transcript(text, woken))
-            return bool(calls) and all(
-                c.name != "ouvrir_application" or c.arguments["nom"] in ALIASES for c in calls
-            )
-
-        hint = (
-            vocabulary
-            if woken
-            else "Ouvre, lance, passe, mets. L’heure, la musique, le volume, la calculatrice, Spotify, Ava."
+        if cancel.is_set():
+            raise Cancelled()
+        segments, _ = self.stt.transcribe(
+            samples,
+            language="fr",
+            task="transcribe",
+            beam_size=3,
+            temperature=0,
+            condition_on_previous_text=False,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 450, "speech_pad_ms": 350, "threshold": 0.35},
         )
-        text = attempt(hint)
-        utterance = normalize(transcript(text, woken))
-        if negated(utterance) and not re.fullmatch(
-            r"pas a la (?:musique|piste|chanson) suivante", utterance
-        ):
-            return text
-        if not text or recognized(text) or len(samples) >= 16000 * 10:
-            return text
-        retry = attempt(None)
-        if recognized(retry) or (woken and WAKE.match(retry) and not WAKE.match(text)):
-            return retry
-        if woken and not WAKE.match(text) and not WAKE.match(retry):
-            alternate = attempt(
-                "Bonjour Ava. Ouvre, lance, démarre. Passe au titre suivant. Musique, calculatrice, Spotify, volume, heure."
-            )
-            if recognized(alternate):
-                return alternate
-        return text
+        raw = " ".join(s.text.strip() for s in segments).strip()
+        self.emit("asr", (raw, "fr"))
+        return raw
 
     def transcribe(self, samples, cancel, woken=False):
         c = self.cfg

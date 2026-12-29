@@ -9,7 +9,6 @@ import numpy as np
 from ava.audio.input import FRAME, Recorder, transcript
 from ava.audio.speech import Speech, resample
 from ava.audio.wake import Wake
-from ava.commands import direct
 from ava.config import Settings
 
 CASES = [
@@ -69,22 +68,12 @@ def run():
             t = time.perf_counter()
             if audio is not None:
                 raw = s.transcribe(audio, Event(), mode == "wake")
-            calls = direct(transcript(raw, mode == "wake"))
-            slot_name = {
-                "ouvrir_application": "nom",
-                "systeme": "info",
-                "media": "action",
-                "volume": "action",
-            }[tool]
-            expected = {slot_name: slot}
-            if tool == "volume":
-                expected["valeur"] = 10
-            hit = len(calls) == 1 and calls[0].name == tool and calls[0].arguments == expected
+            hit = bool(transcript(raw, mode == "wake"))
             ok += int(hit)
             print(
                 mode,
                 index,
-                "ok" if hit else "MISS",
+                "parole" if hit else "vide",
                 repr(raw),
                 round((time.perf_counter() - t) * 1000),
                 flush=True,

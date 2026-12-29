@@ -1,31 +1,43 @@
-# Audit du routage français
+# Comment Ava traite un objectif
 
-Cet audit mesure la voie rapide historique. Le [banc de généralisation](evaluation/README.md) mesure séparément les demandes confiées au modèle.
+## Constat et changements
 
-Le corpus comprend 103 formulations françaises distinctes. Chaque cas est comparé aux noms d’outils et aux arguments attendus après validation du registre. Les 103 cas passent. Sur 30 répétitions après amorçage, la médiane mesurée est de 32,30 µs et le 95e centile de 69,25 µs pour l’analyse directe et la validation. Le calcul exclut les outils, l’audio et Ollama.
+| Couche | Avant | Maintenant |
+|---|---|---|
+| Activation | Une hypothèse de Vosk pouvait déjà afficher la sphère | Le candidat doit passer une comparaison spectrale indépendante avant la capture de commande |
+| Dictée | Amorces de vocabulaire, nouvelles tentatives choisies par le routeur | Whisper français après découpe du réveil, une transcription sans liste de commandes |
+| Interprétation | Expressions régulières, synonymes, priorité au chemin direct, composition prédéfinie | Interprétation locale par le fournisseur de modèle, hors raccourcis utilisateur et filtre de confidentialité |
+| Découverte | Tous les schémas ou une présélection déterministe | Index sémantique des familles, schémas à la demande et découverte supplémentaire en cours de tâche |
+| Bureau | Liste de programmes et quelques contrôles actionnables | Vue du bureau, processus, titres, état de premier plan, zones, valeurs, positions et interactions effectivement proposées |
+| Succès | Transmission parfois assimilée à la réussite | Relecture des états pris en charge, statut distinct pour transmission, résultat inconnu et refus |
+| Tests | Comparaison de noms d’outils sur phrases connues | État Windows, fichiers, base temporaire et résultats observés, objectif par objectif |
 
-La grammaire utilise des propositions complètes et des paramètres typés. Elle distingue une cible absolue (« baisse à trente ») d’une variation (« baisse de trente »). Les noms d’applications ont des variantes de transcription limitées à leur emplacement dans la phrase. Pour une demande composée reconnue, le plan d’Ollama doit concorder avec les actions attendues. Les requêtes complexes utilisent les outils natifs de Qwen. Un contrôle en amont bloque les formulations étrangères précédemment reconnues les plus courantes. Ce contrôle ne constitue pas un classificateur universel des langues.
+Le chemin de production ne charge plus les anciens modules commands, intents et routing. Les règles qui subsistent traitent des formats et de la sécurité, par exemple la syntaxe d’un chemin, une date après sélection de l’outil, les identifiants de paquets Windows, les processus protégés, les secrets et la phrase d’activation. Les raccourcis enregistrés doivent correspondre à un nom complet après normalisation typographique.
 
-La chaîne vocale utilise Vosk français, Whisper en mode transcription française, et Piper SIWIS. Le diagnostic distingue la transcription, la demande retenue et l’outil. Les deux débits évalués donnent le bon outil avec les bons arguments sur les neuf commandes de référence avec et sans activation vocale. Voir [les mesures](VALIDATION.md).
+## Déroulement
 
-**Windows.** Le catalogue est rafraîchi sur échec et périodiquement. Les identifiants des applications du Store sont associés aux noms usuels même si le libellé est localisé. Pour certaines applications de bureau, App Paths et les emplacements connus complètent le catalogue. Le lancement Store utilise [IApplicationActivationManager](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication) avec repli vers le mécanisme AppsFolder. Un PID transitoire a été observé pour Spotify, tandis que la fenêtre existante restait réduite. Ava privilégie la restauration de la fenêtre existante, vérifie la visibilité et le premier plan, et indique si Windows conserve une autre fenêtre active. Les processus Spotify et Calculatrice existaient déjà lors des essais. Un démarrage à froid de ces deux applications depuis une session vide reste à vérifier.
+1. Le contrôleur sépare le texte et les échantillons audio. Le raccourci manuel et la saisie clavier constituent des activations explicites. Pour la voix en veille, voir [le protocole de réveil](WAKE_WORD.md).
+2. Conversation fournit les deux derniers tours utiles et au plus six souvenirs récents, marqués comme données. Les arguments privés du presse-papiers, les rappels et les opérations sur les souvenirs ne sont pas repris en historique court. Une demande de précision a une durée de vie de deux minutes. Le contexte ne donne aucun droit.
+3. Discovery construit l’index depuis les outils installés. Le fournisseur Ollama sélectionne un mode et des familles. Le modèle peut demander une famille supplémentaire avec decouvrir. L’agent utilise les appels natifs pour les outils généraux. La sélection sur une vue UIA est contrainte à des opérations que la vue propose. Aucun texte d’application ne devient une fonction.
+4. Le modèle peut combiner lectures indépendantes et étapes dépendantes. Une opération avec effet est exécutée à la fois. Après un changement UI, un plan court reste valide uniquement si la référence visée a changé d’état et le reste de la vue est resté stable. Sinon le modèle réobserve. L’agent n’a pas à connaître toutes les étapes à l’avance.
+5. Le registre valide les types et les bornes, applique la politique, puis ouvre une exécution bornée. Une erreur de schéma fournit les champs et contraintes. Un refus ou un délai dépassé arrête la séquence. La déduplication porte sur les arguments validés et séparément sur le contrôle déjà utilisé. Le nombre de décisions est configurable, avec un plafond de douze appels par demande.
+6. Les adaptateurs relisent volume, luminosité, média, présence ou géométrie de fenêtre, état d’un contrôle, existence ou déplacement d’un chemin. Les valeurs sont des preuves locales. La réponse d’action reprend les retours du registre. Le statut submitted décrit uniquement une transmission au navigateur, à Spotify, à Windows ou à un gestionnaire de document. Un modèle peut arrêter trop tôt. Un retour positif ne garantit pas la satisfaction de tous les critères sémantiques.
+7. Le diagnostic volatile affiche transcription, scores, famille, appels, observations filtrées, codes, reprise et durées. Les identifiants et états de contrôle y sont préférés aux titres et libellés privés. Aucun raisonnement interne n’est enregistré. Le contrôleur Qt relie écoute, transcription, observation, réflexion, exécution et synthèse aux opérations. Le rendu s’arrête en veille.
 
-**Diagnostic.** Réglages → Diagnostic indique la source, les transcriptions successives, la demande retenue, la normalisation, le routage, les arguments après validation, le statut, la durée et le résultat. Cette vue conserve les 35 demandes les plus récentes en mémoire. Les contenus privés et le presse-papiers sont masqués. Le bouton Effacer le diagnostic vide cette vue. Un essai complet avec deux extraits générés et le contrôleur Qt a renvoyé l’heure locale et confirmé Spotify au premier plan. La lecture physique au haut-parleur et les actions de changement de piste ou de volume n’ont pas été effectuées pendant cet audit.
+## Primitives Windows
 
-## Reproduire
+| Primitive | Contrat |
+|---|---|
+| applications | Catalogue AppsFolder, programmes ouverts, filtre et pagination. Les adaptateurs de paquets et chemins Windows complètent la découverte dynamique. |
+| observer_bureau | Au plus 18 fenêtres avec titre borné, processus, premier plan et réduction |
+| inspecter_interface | Titre exact ou processus unique, filtre de nom, moitié de fenêtre ou référence. Au plus 300 nœuds parcourus et 20 contrôles renvoyés. |
+| agir_controle | Référence temporaire liée au processus, à sa création, à la fenêtre et au RuntimeId. Invoke, Toggle, SelectionItem, clic local au centre d’un bouton natif visible ou flèches sur curseur ou liste compatibles. |
+| observer_image | Extension facultative de perception visuelle. Un fournisseur local doit être fourni à build avec vision. Capture ponctuelle en mémoire d’une fenêtre autorisée au premier plan. Seules les descriptions bornées sont exposées. |
 
-Depuis PowerShell dans D:\Ava, exécuter les commandes suivantes.
+Le modèle texte ne reçoit aucun pixel. Aucun moteur de vision supplémentaire n’est livré ou évalué. Les essais utilisent des interfaces accessibles. Les jeux, surfaces graphiques personnalisées, fenêtres élevées et vues sans éléments UIA exploitables restent des limites.
 
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pytest -q
-& $python -m scripts.intent_benchmark
-& $python -m scripts.voice_audit
-& $python -m scripts.voice_audit --slower
-& $python -m scripts.check_routing
-.\dist\Ava\Ava.exe --check
-```
+## Autorité et extension
 
-Le test vocal utilise uniquement des clips synthétiques, créés dans .cache si absents. L’option `--fresh` en régénère une série à vitesse réduite. Le test de routage réel ne donne à Qwen que les outils de calcul et de lecture système. Le diagnostic du binaire écrit son rapport dans `%LOCALAPPDATA%\Ava\check.json`.
+Les contrôles sensibles, les fenêtres protégées et les champs secrets sont filtrés. Chaque effet demande une autorisation indépendante, avec demande initiale et arguments, et chaque interaction UI décrit sa cible. Une autorisation expire après 60 secondes. Les références expirent en 120 secondes, sont confinées à la demande et ne peuvent pas être réutilisées par une autre méthode. La cible est contrôlée à nouveau après consentement. Les opérations du navigateur et les autres programmes peuvent avoir des effets externes. Un libellé trompeur reste possible. L’utilisateur doit lire la confirmation. Aucune saisie arbitraire, exécution de script, élévation ou commande de terminal n’est proposée.
 
-Pour tester votre voix, essayez d’abord « Il est quelle heure ? » avec Parler, puis « OK Ava, il est quelle heure ? ». Comparez les lignes Whisper et Routage. Si le premier essai fonctionne et que le second ne déclenche même pas le panneau, vérifiez le périphérique et le seuil dans Réglages → Audio. Si le texte est correct mais le résultat inattendu, vérifiez le nom de l’outil et le retour Windows.
+Pour ajouter une capacité, déclarer la fonction typée dans un module installable et fournir Capability avec famille, prérequis, effet, limite et risque au décorateur du registre. Les extensions sans métadonnées sont sensibles par défaut. Définir les preuves minimales qu’elle renvoie, son contrôle d’accès et ses tests. Le point de composition est ava/runtime.py. Une alternative à Ollama fournit chat et, pour le parcours complet, select, choose_ui, effects et is_advice. Le routage ne dépend d’aucune phrase des jeux d’évaluation.

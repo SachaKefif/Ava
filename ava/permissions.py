@@ -18,53 +18,38 @@ def sensitive(text):
 
 
 class Policy:
+    from .capabilities import CATALOG
+
     protected = {
-        "inspecter_interface",
-        "agir_controle",
-        "fermer",
-        "alimentation",
-        "deplacer",
-        "capture",
-        "presse_papiers",
-        "oublier",
-        "creer_dossier",
-        "ouvrir_fichier",
-        "annuler_rappel",
-    }
-    explicit = {
-        "capture": r"capture|photo de l'ecran",
-        "presse_papiers": r"presse[ -]?papiers?|copie",
-        "memoriser": r"souviens|retiens|memorise|garde en memoire|note que",
-        "oublier": r"oublie|efface|supprime",
+        n for n, m in CATALOG.items() if m.risk in {"sensible", "externe", "interaction", "lecture privée"}
     }
 
     def __init__(self, cfg, confirm):
         self.cfg, self.confirm = cfg, confirm
 
-    def authorize(self, name, args, request, routine=False, observed=False):
-        if name in self.explicit and not re.search(self.explicit[name], normal(request)):
-            raise PermissionError("Demande explicite nécessaire.")
+    def visible(self, hwnd):
+        return True
+
+    def authorize(self, name, args, request, routine=False, observed=False, risk=None):
+        import time
+
+        if not request.strip():
+            raise PermissionError("Objectif absent.")
         if name in {"memoriser", "rappel", "presse_papiers"} and sensitive(str(args)):
             raise PermissionError("Données potentiellement sensibles.")
-        network = {"web": "adresse", "spotify": "recherche", "recherche_web": "termes"}
-        external = (
-            name in network
-            and not routine
-            and normal(args[network[name]]).removeprefix("https://").removeprefix("http://").rstrip("/")
-            not in normal(request)
+        if routine and name in {"capture", "presse_papiers", "memoriser", "oublier"}:
+            raise PermissionError("Action directe uniquement.")
+        # Fail closed for extensions. After exposure to untrusted data every effect
+        # needs independent, one-operation consent. No voice/model confirmations.
+        risk = risk or (self.CATALOG[name].risk if name in self.CATALOG else "sensible")
+        harmless = risk == "lecture" or (
+            name in {"volume", "luminosite", "media"} and args.get("action") in ("get", "info")
         )
-        if (
-            name in self.protected
-            or (
-                observed
-                and name not in {"systeme", "calcul", "convertir", "applications", "clarifier"}
-                and not (name in {"volume", "luminosite"} and args.get("action") == "get")
-            )
-            or external
-            or (name == "memoriser" and normal(args["texte"]) not in normal(request))
-        ):
-            if not self.confirm(name, args):
-                raise PermissionError("Action refusée.")
+        if not harmless:
+            start = time.monotonic()
+            preview = {"objectif": request, "risque": risk, **args}
+            if not self.confirm(name, preview) or time.monotonic() - start >= 60:
+                raise PermissionError("Action refusée ou autorisation expirée.")
 
     def path(self, raw):
         raw = str(raw).replace("/", "\\")

@@ -51,6 +51,8 @@ FIELDS = {
         ("muted", "Couper complètement le micro"),
         ("wake", "Détection « OK Ava »"),
         ("threshold", "Seuil de détection"),
+        ("verify_threshold", "Seuil acoustique"),
+        ("cooldown", "Délai de reprise (s)"),
         ("noise", "Seuil de bruit (PCM)"),
         ("seconds", "Durée maximale (s)"),
         ("silence", "Silence de fin (s)"),
@@ -91,6 +93,7 @@ def confirm(parent, title, body):
     d.setWindowFlag(Qt.WindowStaysOnTopHint, True)
     d.button(QMessageBox.Yes).setText("Autoriser")
     d.button(QMessageBox.No).setText("Refuser")
+    QTimer.singleShot(60000, d.reject)
     return d.exec() == QMessageBox.Yes
 
 
@@ -190,7 +193,7 @@ class Preferences(QDialog):
                     form.addRow(label("Activation et voix", "head"))
                 if key == "threshold":
                     note = label(
-                        "Dites « OK Ava » pendant la mesure. Baissez le seuil si Ava ne réagit pas. Appliquez les réglages avant de calibrer.",
+                        "Dites « OK Ava » pendant la mesure. Comparez les deux scores à leurs seuils, puis répétez en bruit ambiant. Élever un seuil réduit les déclenchements. Appliquez les réglages avant de calibrer.",
                         "sub",
                     )
                     note.setWordWrap(True)
@@ -369,7 +372,9 @@ class Preferences(QDialog):
         metrics = {
             "wake_frame": "Calcul de la trame d’activation",
             "stt": "Transcription",
-            "planning": "Révision du plan",
+            "planning": "Choix des capacités",
+            "perception": "Décision sur l’interface",
+            "validation": "Contrôle de la réponse",
             "llm": "Appel Ollama",
             "tool": "Outil",
             "tts": "Premier son généré",

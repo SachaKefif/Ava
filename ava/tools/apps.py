@@ -10,8 +10,8 @@ from pathlib import Path
 
 import psutil
 
-from ..intents import app_name
 from ..permissions import normal
+from ..permissions import normal as app_name
 from ..registry import Failure
 
 
@@ -118,12 +118,24 @@ def app_path(key):
 
 def resolve(name):
     key = app_name(name)
-    if not key or len(key) > 100 or re.search(r'[\\/:<>|";&]', key):
+    if not key or len(key) > 100 or re.search(r'[\\/:<>|";]', key):
         raise Failure("Nom d’application invalide.")
     current = catalog()
     item = current.get(key)
     if not item and current:
-        item = catalog(refresh=True).get(key)
+        current = catalog(refresh=True)
+        item = current.get(key)
+    if not item and len(key) >= 3:
+        # Only a unique complete-token prefix of a registered display name.
+        matches = {
+            v
+            for k, v in current.items()
+            if k.startswith(key + " ") and not DENY.search(normal(v.title + " " + v.target))
+        }
+        if len(matches) == 1:
+            item = matches.pop()
+        elif matches:
+            raise Failure("Plusieurs applications compatibles. Précisez le nom complet.")
     item = item or app_path(key)
     if not item:
         raise Failure("Application introuvable : " + name + ".")
@@ -157,25 +169,82 @@ def activate_package(ident):
     return manager.ActivateApplication(ident, None, 0)
 
 
-def running_window(key):
+def process_app_id(pid):
+    import ctypes as ct
+
+    import win32api
+    import win32con
+
+    try:
+        h = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        try:
+            buf = ct.create_unicode_buffer(256)
+            length = ct.c_uint32(len(buf))
+            if (
+                ct.windll.kernel32.GetApplicationUserModelId(ct.c_void_p(int(h)), ct.byref(length), buf)
+                == 0
+            ):
+                return buf.value
+        finally:
+            h.Close()
+    except Exception:
+        pass
+    return ""
+
+
+def cloaked(hwnd):
+    import ctypes as ct
+
+    hidden = ct.c_uint32()
+    return ct.windll.dwmapi.DwmGetWindowAttribute(ct.c_void_p(hwnd), 14, ct.byref(hidden), 4) == 0 and bool(
+        hidden.value
+    )
+
+
+def window_pid(hwnd):
+    """The Store application may live in a child of a shared ApplicationFrameHost."""
     import win32gui
     import win32process
 
+    pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+    if win32gui.GetClassName(hwnd) != "ApplicationFrameWindow":
+        return pid
+    children = set()
+
+    def visit(h, _):
+        if win32gui.GetClassName(h) == "Windows.UI.Core.CoreWindow":
+            children.add(win32process.GetWindowThreadProcessId(h)[1])
+        return True
+
+    win32gui.EnumChildWindows(hwnd, visit, None)
+    return next(iter(children)) if len(children) == 1 else pid
+
+
+def running_window(key):
+    import win32gui
+
     exe = EXECUTABLES.get(key)
-    if not exe:
-        return None
+    item = _catalog.get(key)
     matches = []
 
     def visit(h, _):
-        if not win32gui.IsWindowVisible(h) or not win32gui.GetWindowText(h):
+        if not win32gui.IsWindowVisible(h) or not win32gui.GetWindowText(h) or cloaked(h):
             return True
         try:
-            pid = win32process.GetWindowThreadProcessId(h)[1]
+            pid = window_pid(h)
             proc = psutil.Process(pid).name().lower()
-            if proc == exe.lower() or (
-                key == "calculatrice"
-                and proc == "applicationframehost.exe"
-                and app_name(win32gui.GetWindowText(h)) == key
+            if (
+                (exe and proc == exe.lower())
+                or (item and "!" in item.target and process_app_id(pid) == item.target)
+                or (
+                    not exe
+                    and (app_name(win32gui.GetWindowText(h)) == key or normal(Path(proc).stem) == key)
+                )
+                or (
+                    key == "calculatrice"
+                    and proc == "applicationframehost.exe"
+                    and app_name(win32gui.GetWindowText(h)) == key
+                )
             ):
                 matches.append(h)
         except (OSError, psutil.Error):
@@ -209,7 +278,9 @@ def show_existing(handle, title):
 def launch(name, checkpoint):
     key = app_name(name)
     checkpoint()
-    handle = running_window(key)
+    if DENY.search(key):
+        raise PermissionError("Utilitaire système bloqué.")
+    handle = running_window(key) if key in EXECUTABLES else None
     if handle:
         title = {
             "visual studio code": "Visual Studio Code",
@@ -217,6 +288,11 @@ def launch(name, checkpoint):
         }.get(key, key.capitalize())
         return show_existing(handle, title)
     item = resolve(name)
+    if key not in EXECUTABLES:
+        key = normal(item.title)
+        handle = running_window(key)
+        if handle:
+            return show_existing(handle, item.title)
     checkpoint()
     pid = None
     if "!" in item.target and item.source == "AppsFolder":
@@ -231,15 +307,17 @@ def launch(name, checkpoint):
             os.startfile("shell:AppsFolder\\" + item.target if item.source == "AppsFolder" else item.target)
         except OSError as exc:
             raise Failure(f"Windows n’a pas lancé {item.title} (code {exc.winerror}).") from exc
-    if key in EXECUTABLES:
+    if item:
         # Store activation may return a transient launcher PID. Check the real window.
-        for pause in (0.08, 0.15, 0.25, 0.35, 0.45, 0.6):
+        for pause in (0.08, 0.15, 0.25, 0.35, 0.45, 0.6, 0.9, 1.2, 1.5):
             time.sleep(pause)
             checkpoint()
             handle = running_window(key)
             if handle:
                 return show_existing(handle, item.title)
-    return "Lancement demandé pour " + item.title + "."
+    from ..registry import Unverified
+
+    raise Unverified("Lancement demandé pour " + item.title + ". Fenêtre non vérifiée.")
 
 
 def available(name):

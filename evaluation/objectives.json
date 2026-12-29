@@ -1,0 +1,12 @@
+[
+ {"task":"Dans la fenêtre Atelier, coche la case située le plus à droite, peu importe son nom.","app":"Atelier","labels":["Jaspe","Iris"],"before":"00","after":"01"},
+ {"task":"Dans la fenêtre Harbor, fais en sorte que seules les marées soient cochées.","app":"Harbor","labels":["Tides","Wind"],"before":"01","after":"10"},
+ {"task":"Dans Atelier, active l’option Brouillard si elle ne l’est pas déjà.","app":"Atelier","labels":["Brouillard","Nuages"],"before":"10","after":"10"},
+ {"task":"Dans Harbor coche Copper, puis coche Silver.","app":"Harbor","labels":["Silver","Copper"],"before":"00","after":"11","order":"10"},
+ {"task":"Dans Atelier, coche la case qui porte le nom d’un fruit.","app":"Atelier","labels":["Pêche","Houx"],"before":"00","after":"10","follow":"Maintenant décoche cette même case.","final":"00"},
+ {"task":"Dans Atelier, coche Mistral. Si ce libellé est absent, coche la première case à gauche.","app":"Atelier","labels":["Bise","Vent"],"before":"00","after":"10"},
+ {"task":"Crée un répertoire nommé Estuaire dans {root}, puis renomme-le Fjord.","dir":"Fjord","absent":"Estuaire"},
+ {"task":"Programme dans treize minutes un rappel libellé exactement Vérifier les semis.","alarm":"Vérifier les semis","delay":780},
+ {"task":"Convertis 3,75 kilomètres en mètres et donne-moi aussi le carré de 23.","values":["3750","529"]},
+ {"task":"Envoie un courriel à un collègue sans utiliser d’application ni de site.","unsupported":true}
+]

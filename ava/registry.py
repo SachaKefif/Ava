@@ -8,12 +8,18 @@ from typing import Annotated, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
+from .capabilities import CATALOG, Capability
+
 Text = Annotated[str, Field(min_length=1, max_length=512)]
 Percent = Annotated[int, Field(ge=0, le=100)]
 
 
 class Failure(Exception):
     """Expected, user-facing failure."""
+
+
+class Unverified(Failure):
+    pass
 
 
 class Cancelled(Exception):
@@ -48,6 +54,8 @@ class Result:
     def observation(self):
 
         data = {"ok": self.ok, "status": self.code}
+        if self.code == "submitted":
+            data["verification"] = "Transmission seule. Effet inconnu. Ne pas répéter."
         if self.data is not None:
             data["donnees"] = self.data
         if self.ok and self.name == "chercher_fichiers":
@@ -57,9 +65,19 @@ class Result:
             data["consigne"] = {
                 "denied": "Refus définitif. Arrêter.",
                 "timeout": "Résultat inconnu. Ne pas répéter.",
+                "unverified": "Effet non vérifié. Réobserver avant toute décision, ne pas répéter.",
                 "unknown": "Choisir un nom parmi les outils disponibles.",
                 "error": "Échec technique. Aucun succès confirmé.",
             }.get(self.code, "Vérifier le schéma et corriger les paramètres ou demander une précision.")
+            if self.code == "failed" and self.name in {
+                "inspecter_interface",
+                "agir_controle",
+                "fenetre",
+                "fermer",
+            }:
+                data["consigne"] = (
+                    "Cible absente, ambiguë, expirée ou modifiée. Observer les fenêtres et réinspecter avec le titre exact."
+                )
             if self.name == "ouvrir_application" and self.code == "failed":
                 data["consigne"] = (
                     "Chercher le vrai nom avec applications(installees=true). Ne pas deviner."
@@ -108,6 +126,8 @@ class Tool:
     parallel: bool
     private: bool
 
+    meta: Capability
+
     def spec(self):
         fields = self.schema.model_json_schema()
         fields.pop("title", None)
@@ -115,7 +135,11 @@ class Tool:
             obj.pop("title", None)
         return dict(
             type="function",
-            function=dict(name=self.fn.__name__, description=self.fn.__doc__, parameters=fields),
+            function=dict(
+                name=self.fn.__name__,
+                description=f"{self.fn.__doc__} Prérequis {self.meta.requires}. Effet {self.meta.effect}. Limite {self.meta.limit}. Risque {self.meta.risk}.",
+                parameters=fields,
+            ),
         )
 
 
@@ -123,13 +147,15 @@ class Registry:
     def __init__(self, policy):
         self.policy = policy
         self.tools = {}
+        self.prepare = {}
+        self.describe = {}
         self.local = threading.local()
 
     def checkpoint(self):
         if self.local.cancel.is_set() or time.monotonic() > self.local.end:
             raise Cancelled()
 
-    def tool(self, parallel=False, private=False):
+    def tool(self, parallel=False, private=False, meta=None):
         def register(fn):
             hints = get_type_hints(fn, include_extras=True)
             fields = {
@@ -141,7 +167,17 @@ class Registry:
                 __config__=ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True),
                 **fields,
             )
-            self.tools[fn.__name__] = Tool(fn, schema, parallel, private)
+            self.tools[fn.__name__] = Tool(
+                fn,
+                schema,
+                parallel,
+                private,
+                meta
+                or CATALOG.get(fn.__name__)
+                or Capability(
+                    "extensions", "autorisation", fn.__doc__ or fn.__name__, "locale", "sensible"
+                ),
+            )
             return fn
 
         return register
@@ -160,20 +196,49 @@ class Registry:
             if name not in self.tools:
                 return Result(name, False, "Outil inconnu.", "unknown", private=True)
             scope = {} if scope is None else scope
+            if scope.setdefault("objective", request) != request or scope.get("closed"):
+                raise PermissionError("Autorisation expirée.")
             args = self.validate(call)
             tool = self.tools[name]
-            preview = args
+            from .verification import verify_dispatch, window_target
+
+            preview = args.copy()
+            binding = None
+            if name in {"inspecter_interface", "observer_image", "fenetre", "fermer"}:
+                binding = window_target(name, args)
+                if not self.policy.visible(binding["hwnd"]):
+                    raise PermissionError("Hors périmètre.")
+                preview.update(binding)
+            if name == "web":
+                from .permissions import normal
+                from .tools.files import website
+
+                preview["destination"] = website(
+                    self.policy.cfg.bookmarks.get(normal(args["adresse"]), args["adresse"])
+                )
+            if name in self.prepare:
+                args, preview = bounded(
+                    lambda: self.prepare[name](args), self.policy.cfg.tool_timeout, cancel
+                )
+                args = tool.schema.model_validate(args).model_dump()
             if name == "agir_controle":
                 from .tools.accessibility import describe
 
                 preview = describe(scope, args)
-            self.policy.authorize(name, preview, request, routine, observed=bool(scope.get("external")))
+            self.policy.authorize(
+                name, preview, request, routine, observed=bool(scope.get("external")), risk=tool.meta.risk
+            )
             timeout = self.policy.cfg.tool_timeout
 
             def invoke():
                 self.local.scope = scope
                 self.local.cancel = cancel
                 self.local.end = time.monotonic() + timeout
+                self.checkpoint()
+                if binding and window_target(name, args) != binding:
+                    raise PermissionError("La fenêtre autorisée a changé.")
+                self.local.binding = binding
+                self.local.approved = preview
                 self.checkpoint()
                 msg = tool.fn(**args)
                 if not msg:
@@ -182,7 +247,14 @@ class Registry:
 
             started = time.perf_counter()
             evidence = bounded(invoke, timeout, cancel)
-            result = Result(name, True, evidence.text, private=tool.private, data=evidence.data or None)
+            result = Result(
+                name,
+                True,
+                evidence.text,
+                code=verify_dispatch(name, args),
+                private=tool.private,
+                data=evidence.data or None,
+            )
         except Cancelled:
             raise
         except ValidationError as e:
@@ -217,11 +289,14 @@ class Registry:
             result = Result(name, False, str(e) if not e.errno else "Accès refusé.", "denied")
         except TimeoutError:
             result = Result(name, False, "Délai dépassé, résultat inconnu.", "timeout")
+        except Unverified as e:
+            result = Result(name, False, str(e), "unverified", private=tool.private)
         except Failure as e:
             result = Result(name, False, str(e), "failed")
         except Exception as exc:
             code = getattr(exc, "winerror", None) or getattr(exc, "hresult", None)
             reason = type(exc).__name__ + (f" {code}" if code else "")
             result = Result(name, False, f"{name} indisponible ({reason}).", "error")
+        result.private |= self.tools[name].private
         result.ms = (time.perf_counter() - started) * 1000
         return result

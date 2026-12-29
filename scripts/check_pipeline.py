@@ -5,7 +5,6 @@ import numpy as np
 from ava.audio.input import FRAME, Recorder, transcript
 from ava.audio.speech import Speech
 from ava.audio.wake import Wake
-from ava.commands import direct
 from ava.config import Settings
 
 from .speech_eval import sample
@@ -21,11 +20,12 @@ def replay(c, s, w, text):
         if audio is not None:
             result = s.transcribe(audio, Event(), True)
             cmd = transcript(result, True)
-            print("transcript", result, "intent", direct(cmd), flush=True)
+            print("transcript", result, "commande", cmd, flush=True)
             return cmd
         if not r.recording and w.feed((chunk * 32767).astype("int16").tobytes()):
             print("trigger ms", round((i + FRAME) / 16))
             r.begin(True)
+            r.frames = [np.concatenate(r.frames)[-w.tail :]]
     return ""
 
 

@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from ava.agent import Agent
+from ava.capabilities import Capability
 from ava.config import Settings
 from ava.permissions import Policy
 from ava.provider import Ollama
@@ -10,7 +11,7 @@ cfg = Settings()
 reg = Registry(Policy(cfg, lambda *_: False))
 
 
-@reg.tool(parallel=True)
+@reg.tool(parallel=True, meta=Capability("calendrier", "horloge", "date", "locale", "lecture"))
 def calendrier():
     """Lire le jour actuel du calendrier local."""
     return datetime.now().date().isoformat()

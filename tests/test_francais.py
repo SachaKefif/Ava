@@ -3,16 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
 import numpy as np
-import pytest
 
-from ava.agent import Agent
 from ava.audio.input import FRAME, Listener, Recorder
 from ava.audio.speech import Speech
-from ava.commands import direct
 from ava.config import Settings
 from ava.desktop import startup
-from ava.permissions import Policy
-from ava.registry import Registry
 
 
 def test_migration_preserves_user_choices():
@@ -34,38 +29,14 @@ def test_migration_preserves_user_choices():
     assert Settings().startup and Settings().wake and not Settings().muted
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "What time is it?",
-        "Launch Spotify",
-        "OK Ava, open Spotify",
-        "Next song",
-        "Mute",
-        "Tell me the time",
-        "Remind me to exercise in 30 minutes",
-        "Set volume to thirty percent",
-        "Remember that my name is Bob",
-        "Please play music",
-    ],
-)
-def test_removed_commands_cannot_fall_back_to_ollama(text):
-    assert not direct(text)
-    provider = Mock()
-    agent = Agent(Registry(Policy(Settings(), Mock())), provider)
-    assert "français" in agent.ask(text)
-    provider.chat.assert_not_called()
-
-
 def test_french_asr_for_all_attempts():
     s = Speech(Settings())
     s.stt = Mock()
-    s.stt.transcribe.side_effect = [
-        ([SimpleNamespace(text=t)], None) for t in ("Bruit", "OK Ava, donne-moi l’heure")
-    ]
+    s.stt.transcribe.side_effect = [([SimpleNamespace(text=t)], None) for t in ("Une heure de marche",)]
     assert "heure" in s.decode(np.zeros(16000), Event(), True)
-    assert s.stt.transcribe.call_count == 2
+    assert s.stt.transcribe.call_count == 1
     for attempt in s.stt.transcribe.call_args_list:
+        assert not attempt.kwargs.get("initial_prompt")
         assert attempt.kwargs["language"] == "fr"
         assert attempt.kwargs["task"] == "transcribe"
 

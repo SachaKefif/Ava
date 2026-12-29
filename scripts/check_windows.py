@@ -19,7 +19,7 @@ if __name__ == "__main__":
         ("ouvrir_application", {"nom": "inexistant-1234567"}),
         ("convertir", dict(valeur=1.0, source="km", cible="m")),
     ]:
-        r = reg.execute(Call(name=name, arguments=args), "", Event())
+        r = reg.execute(Call(name=name, arguments=args), "Diagnostic", Event())
         print(
             name,
             r.ok,

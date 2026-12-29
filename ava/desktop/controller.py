@@ -192,8 +192,7 @@ class Controller(QObject):
             name, args, event, result = v
             if not self.cancelled.is_set():
                 description = json.dumps(args, ensure_ascii=False, indent=2)
-                if name == "oublier" and not args.get("identifiant"):
-                    description = "Dernier souvenir enregistré"
+
                 result.append(confirm(p, "Autorisation requise", name + "\n" + description))
             event.set()
         elif k == "tool":
@@ -203,9 +202,10 @@ class Controller(QObject):
             if not v.ok:
                 self.error = True
         elif k == "calibration" and self.dialog:
-            peak, done = v
+            peak, acoustic, done = v
             self.dialog.score.setText(
-                ("Terminé" if done else "Dites « OK Ava »") + " · maximum " + f"{peak:.2f}"
+                ("Terminé" if done else "Dites « OK Ava »")
+                + f" · détection {peak:.2f} · acoustique {acoustic:.2f}"
             )
             self.dialog.calibrate.setEnabled(done)
         elif k == "metric":
@@ -277,10 +277,10 @@ class Controller(QObject):
                     raw = self.speech.transcribe(samples, ev, woken)
                     text = transcript(raw, woken)
                     if not text:
-                        self.emit("route", "Activation non confirmée" if woken else "Aucune transcription")
+                        self.emit("route", "Aucune transcription")
                         self.emit(
                             "notice",
-                            "Phrase non confirmée. Réessayez ou utilisez Parler."
+                            "Commande inaudible. Réessayez ou utilisez Parler."
                             if woken
                             else "Aucune parole reconnue.",
                         )
@@ -289,13 +289,13 @@ class Controller(QObject):
                     return
                 if not announcement:
                     self.emit("request", text)
-                answer = announcement or self.agent.ask(text, ev)
+                answer = announcement or self.agent.ask(text, ev, spoken=samples is not None)
                 if ev.is_set():
                     return
                 self.emit("metric", ("total", (time.perf_counter() - started) * 1000))
                 self.emit("answer", answer)
                 # Clipboard and file paths are displayed only.
-                say = answer
+                say = "Résultat affiché." if self.agent.last_private else answer
                 if re.search(
                     r"clipboard|presse[ -]?papier|copie|copy|[A-Za-z]:\\", text + " " + answer, re.I
                 ):
