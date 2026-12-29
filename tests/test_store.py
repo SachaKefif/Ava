@@ -1,0 +1,66 @@
+import json
+
+import pytest
+
+from ava.config import Settings
+from ava.registry import Failure
+from ava.runtime import build
+from ava.storage import Store
+
+
+def test_persistence(tmp_path):
+    a = build(Settings(), Store(tmp_path))
+    assert "souviendrai" in a.ask("souviens-toi que je préfère les réponses courtes")
+    assert "programmé" in a.ask("rappelle-moi de travailler dans 30 minutes")
+    b = build(Settings(), Store(tmp_path))
+    assert "courtes" in b.ask("que sais-tu de moi ?")
+    assert b.store.alerts()[0][1] == "travailler"
+    assert b.store.due() == []
+    b.store.query("UPDATE alerts SET at=0")
+    assert b.store.due() == [("travailler",)]
+    assert b.store.due() == []
+    assert "refusée" in b.ask("oublie cette information")
+    b.reg.policy.confirm = lambda *_: True
+    assert "supprimé" in b.ask("oublie cette information")
+    assert not a.store.facts()
+
+
+def test_routine(tmp_path):
+    a = build(Settings(), Store(tmp_path))
+    a.store.save_routine(
+        "mode test",
+        json.dumps(
+            [
+                {"name": "calcul", "arguments": {"expression": "3+4"}},
+                {"name": "calcul", "arguments": {"expression": "8*3"}},
+            ]
+        ),
+        a.reg,
+    )
+    assert a.ask("lance mode test") == "7\n24"
+    with pytest.raises(Failure):
+        a.store.save_routine("danger", '[{"name":"cmd"}]', a.reg)
+    with pytest.raises(Failure):
+        a.store.save_routine("danger", '[{"name":"capture"}]', a.reg)
+    a.store.remove_routine("mode test")
+    assert not a.store.routines()
+
+
+def test_secret(tmp_path):
+    a = build(Settings(), Store(tmp_path))
+    a.ask("souviens-toi que mon mot de passe est 1234")
+    assert not a.store.facts()
+    assert not a.history
+
+
+def test_alarm_clock():
+    from datetime import datetime, timedelta
+
+    from ava.storage import alarm_date
+
+    result = alarm_date("demain à 8h30")
+    assert result.date() == datetime.now().date() + timedelta(days=1)
+    assert (result.hour, result.minute, result.second) == (8, 30, 0)
+    assert alarm_date("20h").minute == 0
+    with pytest.raises(Failure):
+        alarm_date("25h")

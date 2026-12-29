@@ -1,0 +1,375 @@
+[
+  {
+    "calls": [
+      [
+        "systeme",
+        {
+          "info": "heure"
+        }
+      ]
+    ],
+    "fr": [
+      "Quelle heure est-il ?",
+      "Il est quelle heure ?",
+      "Donne-moi l'heure.",
+      "Quelle heure est il",
+      "Quelle heure il est ?",
+      "Est-ce que tu peux me dire l’heure ?",
+      "Tu as l'heure ?",
+      "Dis-moi quelle heure il est.",
+      "OK Ava, donne moi l'heure s'il te plaît.",
+      "Ava, l’heure, s’il te plaît.",
+      "Peux-tu me donner l’heure actuelle ?",
+      "Il est quelle heure maintenant ?",
+      "Quelle heure est-t-il ?",
+      "C’est quelle heure ?",
+      "On est quelle heure ?",
+      "Dis-moi l'heure qu'il est",
+      "Tu peux me dire quelle heure il est ?",
+      "Donne l'heure",
+      "OK, Ava ! Quelle heure est-il ?",
+      "Quel heure est il ?"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "spotify"
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre Spotify.",
+      "Lance Spotify.",
+      "Mets Spotify.",
+      "Démarre Spotify",
+      "Peux-tu ouvrir Spotify ?",
+      "Tu peux lancer Spotify ?",
+      "Ouvre-moi Spotify",
+      "Lance l'application Spotify",
+      "Je voudrais ouvrir Spotify",
+      "Ouvre Spotifaille",
+      "Mets-moi Spotify, s'il te plaît.",
+      "Ava, ouvre Spot ify",
+      "OK Ava, ouvre Spotify !",
+      "Ouvres Spotify.",
+      "Pourrais-tu démarrer Spotify ?",
+      "S’il te plaît, ouvre Spotify",
+      "Ouvre Spoti fi",
+      "Lance Spotify Music",
+      "Est-ce que tu peux me lancer Spotify ?",
+      "Ouvre l'appli Spotify"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "calculatrice"
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre la calculatrice.",
+      "Lance la calculette",
+      "Tu peux ouvrir la calculatrice ?",
+      "Démarre Calculatrice",
+      "Ouvre-moi la calculatrice Windows"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "visual studio code"
+        }
+      ]
+    ],
+    "fr": [
+      "Lance VS Code",
+      "Ouvre Visual Studio Code",
+      "Ouvre vscode"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "discord"
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre Discord",
+      "Démarre Discord, s'il te plaît"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "media",
+        {
+          "action": "next"
+        }
+      ]
+    ],
+    "fr": [
+      "Passe à la musique suivante.",
+      "Musique suivante",
+      "Chanson suivante",
+      "Morceau suivant",
+      "Piste suivante",
+      "Passe au titre suivant",
+      "Mets la chanson suivante",
+      "Zappe ce morceau",
+      "Suivante",
+      "Passe à la piste d’après"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "media",
+        {
+          "action": "previous"
+        }
+      ]
+    ],
+    "fr": [
+      "Piste précédente",
+      "Reviens au morceau précédent",
+      "Passe à la chanson précédente",
+      "Titre précédent"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "media",
+        {
+          "action": "pause"
+        }
+      ]
+    ],
+    "fr": [
+      "Pause",
+      "Mets la musique en pause",
+      "Mets en pause",
+      "Pause la musique",
+      "Peux-tu mettre la musique en pause ?"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "media",
+        {
+          "action": "play"
+        }
+      ]
+    ],
+    "fr": [
+      "Reprends la musique",
+      "Remets la musique",
+      "Relance la lecture"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "media",
+        {
+          "action": "info"
+        }
+      ]
+    ],
+    "fr": [
+      "Quelle musique est en cours ?",
+      "Quel morceau est en train de jouer ?",
+      "Quelle chanson passe en ce moment ?"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "up",
+          "valeur": 10
+        }
+      ]
+    ],
+    "fr": [
+      "Augmente le volume.",
+      "Monte le son",
+      "Augmente un peu le son",
+      "Plus fort",
+      "Monte le volume de dix pour cent"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "down",
+          "valeur": 10
+        }
+      ]
+    ],
+    "fr": [
+      "Baisse le volume",
+      "Diminue le son",
+      "Moins fort",
+      "Baisse un peu le son"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "set",
+          "valeur": 30
+        }
+      ]
+    ],
+    "fr": [
+      "Baisse le volume à 30 %.",
+      "Mets le son à trente pour cent",
+      "Règle le volume à 30%"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "up",
+          "valeur": 5
+        }
+      ]
+    ],
+    "fr": [
+      "Augmente le volume de 5 %",
+      "Monte le son de cinq"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "mute"
+        }
+      ]
+    ],
+    "fr": [
+      "Coupe le son",
+      "Mode muet"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "volume",
+        {
+          "action": "unmute"
+        }
+      ]
+    ],
+    "fr": [
+      "Remets le son",
+      "Réactive le son"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "luminosite",
+        {
+          "action": "down",
+          "valeur": 10
+        }
+      ]
+    ],
+    "fr": [
+      "Baisse la luminosité",
+      "Diminue la luminosité"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "systeme",
+        {
+          "info": "batterie"
+        }
+      ]
+    ],
+    "fr": [
+      "Combien de batterie me reste-t-il ?",
+      "Quel est mon niveau de batterie ?"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "web",
+        {
+          "adresse": "fifa.fr"
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre fifa.fr",
+      "Ouvre le site fifa.fr"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "spotify"
+        }
+      ],
+      [
+        "ouvrir_application",
+        {
+          "nom": "calculatrice"
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre Spotify et la calculatrice",
+      "Lance Spotify puis ouvre la calculatrice"
+    ]
+  },
+  {
+    "calls": [
+      [
+        "ouvrir_application",
+        {
+          "nom": "spotify"
+        }
+      ],
+      [
+        "volume",
+        {
+          "action": "set",
+          "valeur": 30
+        }
+      ]
+    ],
+    "fr": [
+      "Ouvre Spotify et mets le volume à trente pour cent",
+      "Démarre Spotify puis règle le son à 30 %"
+    ]
+  }
+]
