@@ -22,7 +22,6 @@ def check(app):
 
         try:
             import numpy as np
-            import sounddevice as sd
             from PySide6.QtCore import Qt
 
             from .audio.speech import resample
@@ -55,7 +54,12 @@ def check(app):
                 and first.pixelColor(first.width() // 2, first.height() // 2).alpha() > 0,
             )
             orb.change("idle")
-            record("devices", len(sd.query_devices()))
+            from .audio.devices import endpoints
+
+            inputs, outputs = endpoints(True), endpoints(False)
+            record("devices", len(inputs) + len(outputs))
+            record("integrated_mic_available", any(d.integrated for d in inputs))
+            record("bluetooth_inputs", sum(d.bluetooth for d in inputs))
             record("registry", len(c.agent.reg.tools))
             for tool, args in [
                 ("volume", {}),

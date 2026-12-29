@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import numpy as np
 from comtypes import CLSCTX_ALL, COMMETHOD, GUID, IUnknown
 from pycaw.api.audioclient import WAVEFORMATEX, IAudioClient
+from pycaw.api.mmdeviceapi import IMMEndpoint
 from pycaw.pycaw import AudioUtilities
 
 from ..registry import Failure
@@ -47,21 +48,35 @@ class IAudioRenderClient(IUnknown):
 
 
 @contextmanager
-def stream(endpoint_id, rate, interface):
+def stream(endpoint_id, rate, interface, stop=None):
+    if stop is not None and stop.is_set():
+        raise Failure("Flux audio annulé.")
     enumerator = AudioUtilities.GetDeviceEnumerator()
     device = enumerator.GetDevice(endpoint_id)
     if device.GetState() != 1 or device.GetId() != endpoint_id:
         raise Failure("Périphérique audio déconnecté.")
+    capture = interface is IAudioCaptureClient
+    if device.QueryInterface(IMMEndpoint).GetDataFlow() != int(capture):
+        raise Failure("Le périphérique ne correspond pas au sens du flux audio.")
+    if stop is not None and stop.is_set():
+        raise Failure("Flux audio annulé.")
     client = device.Activate(IAudioClient._iid_, CLSCTX_ALL, None).QueryInterface(IAudioClient)
     # PCM mono côté application. Windows conserve le format natif de l'appareil en mode partagé.
     fmt = WAVEFORMATEX(1, 1, rate, rate * 2, 2, 16, 0)
     client.Initialize(0, AUTOCONVERT_PCM | SRC_DEFAULT_QUALITY, 2_000_000, 0, ct.byref(fmt), None)
     service = client.GetService(interface._iid_).QueryInterface(interface)
+    if stop is not None and stop.is_set():
+        raise Failure("Flux audio annulé.")
     client.Start()
     try:
         yield client, service
     finally:
-        client.Stop()
+        # Stop and Reset even if capture processing or playback raises; disconnect
+        # invalidation can make either call fail, but COM references are released.
+        try:
+            client.Stop()
+        finally:
+            client.Reset()
 
 
 def frames(service, stop, size):
@@ -86,7 +101,7 @@ def frames(service, stop, size):
 
 def play(endpoint_id, samples, rate, cancel, emit):
     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
-    with stream(endpoint_id, rate, IAudioRenderClient) as (client, service):
+    with stream(endpoint_id, rate, IAudioRenderClient, cancel) as (client, service):
         capacity = client.GetBufferSize()
         offset = 0
         while not cancel.is_set():

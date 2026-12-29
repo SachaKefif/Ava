@@ -43,3 +43,41 @@ def test_desktop(tmp_path):
     prefs.close()
     c.panel.orb.dispose()
     c.panel.tray.hide()
+
+
+def test_audio_preferences_keep_independent_devices_and_require_consent(tmp_path, monkeypatch):
+    from ava.audio.devices import Endpoint
+    from ava.desktop import settings
+
+    app = QApplication.instance() or QApplication([])
+    internal = Endpoint("mic", "Microphone Array", True, integrated=True, transport_known=True)
+    headset = Endpoint("bt", "Bluetooth headset", True, bluetooth=True, transport_known=True)
+    output = Endpoint("stereo", "Bluetooth headphones Stereo", False, bluetooth=True)
+    monkeypatch.setattr(settings, "endpoints", lambda direction: [headset, internal] if direction else [output])
+    c = Controller(Settings(muted=True, speech=False, speaker=output.id), tmp_path)
+    prefs = Preferences(c)
+    try:
+        assert prefs.fields["mic"].currentData() == "integrated"
+        assert prefs.fields["speaker"].currentData() == output.id
+        assert prefs.fields["muted"].isChecked()
+        prefs.fields["mic"].setCurrentIndex(prefs.fields["mic"].findData(headset.id))
+        assert "mains libres" in prefs.mic_hint.text()
+        data = c.cfg.model_dump()
+        data["mic"] = headset.id
+        monkeypatch.setattr(settings, "confirm", lambda *_: False)
+        assert not prefs.approve_input(data)
+        assert not data["bluetooth_consent"]
+        monkeypatch.setattr(settings, "confirm", lambda *_: True)
+        assert prefs.approve_input(data)
+        assert data["bluetooth_consent"] == headset.id
+        assert data["speaker"] == output.id
+        # A disappeared device remains selected, never silently replaced.
+        monkeypatch.setattr(settings, "endpoints", lambda direction: [internal] if direction else [output])
+        prefs.refresh_audio()
+        assert prefs.fields["mic"].currentData() == headset.id
+        assert "Déconnecté" in prefs.fields["mic"].currentText()
+        assert prefs.fields["speaker"].currentData() == output.id
+    finally:
+        prefs.close()
+        c.panel.orb.dispose()
+        c.panel.tray.hide()

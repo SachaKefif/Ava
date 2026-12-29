@@ -60,14 +60,21 @@ class Controller(QObject):
             self.emit("notice", "Ctrl + Alt + Espace déjà utilisé. Le bouton Parler reste disponible.")
 
     def listen(self):
-        if self.listener:
-            self.listener.close()
+        if self.listener and not self.listener.close():
+            self.ready = False
+            self.panel.refresh()
+            self.emit("mic_error", "Arrêt du microphone en cours. Aucun autre flux ne sera ouvert.")
+            return
         self.ready = False
 
         def report(k, v):
             self.emit("listener", (listener, k, v))
 
-        listener = Listener(self.cfg, report, self.audio, self.busy)
+        def submit(samples, woken):
+            if listener is self.listener and not listener.stop_event.is_set():
+                self.audio(samples, woken)
+
+        listener = Listener(self.cfg, report, submit, self.busy)
         self.listener = listener
         if not self.cfg.muted:
             self.listener.start()

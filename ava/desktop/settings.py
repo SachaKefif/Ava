@@ -48,6 +48,7 @@ FIELDS = {
     "Audio": [
         ("mic", "Microphone"),
         ("speaker", "Sortie de la voix"),
+        ("muted", "Couper complètement le micro"),
         ("wake", "Détection « OK Ava »"),
         ("threshold", "Seuil de détection"),
         ("noise", "Seuil de bruit (PCM)"),
@@ -292,8 +293,8 @@ class Preferences(QDialog):
                 msg = "Aucun micro intégré identifié. Choisissez un appareil pour activer l’écoute."
         elif not device:
             msg = "Écoute suspendue jusqu’au retour du microphone sélectionné."
-        elif device.bluetooth:
-            msg = "Micro Bluetooth · Le mode mains libres peut réduire la qualité de la musique et désactiver la stéréo. Préférez le micro intégré."
+        elif device.needs_consent:
+            msg = "Micro Bluetooth ou type non identifié · Le mode mains libres peut réduire la qualité de la musique et désactiver la stéréo. Préférez le micro intégré."
             self.mic_hint.setStyleSheet("color:#ffc991")
         else:
             msg = "Ce microphone sert à « OK Ava » et à la dictée. La sortie audio reste indépendante."
@@ -313,14 +314,14 @@ class Preferences(QDialog):
             if key != self.c.cfg.mic:
                 raise Failure("Micro déconnecté. Actualisez les appareils.")
             return True
-        if device.bluetooth and self.c.cfg.bluetooth_consent != key:
+        if device.needs_consent and self.c.cfg.bluetooth_consent != key:
             if not confirm(
                 self,
-                "Utiliser le micro Bluetooth ?",
+                "Utiliser ce micro malgré le risque Bluetooth ?",
                 f"Le microphone « {device.name} » peut faire passer le casque en mode mains libres et dégrader la stéréo pendant toute l’écoute. Ce choix sera conservé après redémarrage.",
             ):
                 return False
-        data["bluetooth_consent"] = key if device.bluetooth else ""
+        data["bluetooth_consent"] = key if device.needs_consent else ""
         data["mic_name"] = device.name
         return True
 
@@ -357,7 +358,7 @@ class Preferences(QDialog):
 
         device = self.c.listener.active_mic if self.c.listener else None
         if self.c.cfg.muted:
-            status = "Micro coupé"
+            status = "Arrêt du microphone en cours" if device else "Micro coupé"
         elif device:
             status = "Micro actif · " + device.label
         elif not self.c.cfg.wake:

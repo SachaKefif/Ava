@@ -1,0 +1,48 @@
+name: Ava Windows build
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ava-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+          cache: pip
+      - name: Install locked dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\.venv\Scripts\python.exe -m pip check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Run tests and package Ava.exe
+        shell: pwsh
+        run: .\build.ps1
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path .\dist\Ava\Ava.exe)) { throw "Ava.exe missing" }
+          Get-Item .\dist\Ava\Ava.exe | Select-Object Name, Length
+          Get-FileHash .\dist\Ava\Ava.exe -Algorithm SHA256
+      - name: Upload Windows distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ava-Windows-x64
+          path: dist/Ava/
+          if-no-files-found: error
+          retention-days: 1

@@ -7,7 +7,6 @@ from collections import deque
 import numpy as np
 
 from ..registry import Failure
-from . import wasapi
 from .devices import choose_mic, endpoints
 from .wake import WAKE, Wake
 
@@ -70,6 +69,7 @@ class Listener(threading.Thread):
         self.trigger = threading.Event()
         self.abort = threading.Event()
         self.active_mic = None
+        self.bound_mic_id = None
         self.detector = None
         self.recording = False
         self.calibration = threading.Event()
@@ -78,7 +78,8 @@ class Listener(threading.Thread):
         self.stop_event.set()
         self.abort.set()
         if self.is_alive() and self is not threading.current_thread():
-            self.join(timeout=1)
+            self.join(timeout=3)
+        return not self.is_alive()
 
     def interrupt(self):
         self.abort.set()
@@ -130,20 +131,24 @@ class Listener(threading.Thread):
                 self.stop_event.wait(5)
 
     def capture(self):
-        device = choose_mic(self.cfg, endpoints(True))
+        from . import wasapi
+
+        device = choose_mic(self.cfg, endpoints(True), self.bound_mic_id)
+        self.bound_mic_id = device.id
         if self.cfg.muted or self.stop_event.is_set():
             return
         try:
-            with wasapi.stream(device.id, 16000, wasapi.IAudioCaptureClient) as (_, service):
+            with wasapi.stream(device.id, 16000, wasapi.IAudioCaptureClient, self.stop_event) as (_, service):
                 self.active_mic = device
                 self.process(wasapi.frames(service, self.stop_event, FRAME))
         finally:
             self.active_mic = None
+            self.recording = False
 
     def process(self, frames):
         c = self.cfg
         rec = Recorder(c)
-        d = self.detector
+        d = self.detector if c.wake else None
         until = peak = 0
         if d:
             d.reset()
@@ -152,6 +157,8 @@ class Listener(threading.Thread):
         active = 0
         for x in frames:
             if self.stop_event.is_set() or c.muted:
+                return
+            if not c.wake and not rec.recording and not self.trigger.is_set():
                 return
             now = time.monotonic()
             if not ready and d:
