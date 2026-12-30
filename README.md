@@ -15,6 +15,8 @@ Sur ce PC, Ava démarre automatiquement à l’ouverture de votre session Window
 5. Dans **Réglages → Audio**, choisissez le micro, la voix et la sortie. Appliquez avant de tester les nouveaux réglages. Voir [Calibration et évaluation](WAKE_WORD.md).
 
    **Casque Bluetooth :** laissez « Micro intégré uniquement » pour la détection et la dictée, et « Sortie par défaut de Windows » (multimédia) ou choisissez la sortie stéréo de votre casque. Ava ouvre uniquement le point de terminaison de capture choisi, jamais le micro Windows par défaut. Les choix sont enregistrés sous forme d’identifiants stables et l’écoute attend le même micro s’il est déconnecté. Un micro Bluetooth ou dont le transport est inconnu exige une confirmation explicite, car il peut activer le mode mains libres et dégrader la musique. Dans Audio, « Couper complètement le micro » ferme le flux, tandis que désactiver seulement « OK Ava » laisse la possibilité de parler sur raccourci. Aucun réglage audio global Windows n’est modifié.
+   **Diagnostic du micro** — Dans **Réglages → Diagnostic**, cliquez sur **Tester le micro · 6 s** et dites une phrase sans « OK Ava ». Le vumètre montre le flux actif. Le journal indique le nombre d’échantillons, le gain de dictée, la durée retenue par le détecteur de parole et le texte de Whisper. **Réécouter** restitue la capture avant ce gain. Aucune commande ne peut partir de ce test. [Comprendre les mesures et comparer les modes](MICROPHONE.md).
+
 6. Dans **Réglages → Accès**, vérifiez les dossiers locaux autorisés et les favoris. La première configuration propose les dossiers personnels existants Documents, Bureau, Téléchargements, Images et Musique. Ajoutez un dossier de projet précis pour l’utiliser dans une routine. Un changement s’applique à tous les descendants du dossier.
 
 ## Présence à l’écran
@@ -29,7 +31,7 @@ Voir [le moteur de rendu et ses vérifications](PRESENCE.md).
 
 ## Agent Windows
 
-Toute demande libre passe par le modèle local. Les seuls raccourcis sans inférence sont les routines configurées par leur nom exact. Ollama doit être disponible, même pour l’heure. Les modèles doivent accepter les outils natifs et les réponses JSON contraintes. Ava choisit d’abord les familles de capacités utiles, peut en charger d’autres après observation et valide chaque action. Répondez à une demande de précision au clavier ou dites de nouveau « OK Ava ». Le contexte de précision reste disponible deux minutes.
+Toute demande libre passe par le modèle local. Les seuls raccourcis sans inférence sont les routines configurées par leur nom exact. Ollama doit être disponible, même pour l’heure. Les modèles doivent accepter les outils natifs et les réponses JSON contraintes. Ava choisit les capacités natives en priorité. Pour une opération simple, le résultat de l’outil suffit. L’inspection graphique reste disponible quand une fonction native ne couvre pas l’objectif. Répondez à une demande de précision au clavier ou dites de nouveau « OK Ava ». Le contexte de précision reste disponible deux minutes.
 
 Dans **Réglages → Diagnostic**, suivez les appels proposés, les arguments validés, les observations et les tentatives de correction. Une étape peut échouer même si les autres ont réussi. L’agent s’arrête en cas de refus, de délai dépassé ou de répétition sans progrès. Les effets déjà transmis à Windows restent possibles après annulation.
 
@@ -39,18 +41,18 @@ Voir [le protocole de généralisation et les résultats](evaluation/README.md).
 
 ## Musique, applications et jeux
 
-Le contrôle musical passe par les sessions multimédias Windows. La confirmation indique le lecteur ciblé. Après une commande réussie, Ava privilégie ce même lecteur pendant une minute si aucun autre lecteur n’est demandé. Cela évite de changer de lecteur après une pause. Si deux sessions correspondent au même nom, précisez le lecteur. Les commandes de lecture et les changements de piste sont vérifiés par relecture du statut et des métadonnées.
+Le contrôle musical passe par les sessions multimédias Windows. Ava résout le lecteur au moment de la commande. Après une commande réussie, Ava privilégie ce même lecteur pendant une minute si aucun autre lecteur n’est demandé. Cela évite de changer de lecteur après une pause. Si deux sessions correspondent au même nom, précisez le lecteur. Les commandes de lecture et les changements de piste sont vérifiés par relecture du statut et des métadonnées.
 
 Les applications et les jeux sont cherchés dans le catalogue Windows. Une abréviation par premiers mots est acceptée si elle ne correspond qu’à une entrée. Ouvrir un lanceur ne garantit pas que le jeu est démarré. Une fermeture envoie une demande de fermeture normale à la fenêtre que vous avez confirmée. Ava ne tue pas le processus. Un jeu peut demander de sauvegarder ou refuser la fermeture.
 
 ## Objectifs à essayer
 
-La disponibilité des capacités et les décisions du modèle déterminent le résultat. Vérifiez la proposition avant de l’autoriser.
+La disponibilité des capacités et les décisions du modèle déterminent le résultat. Quand Ava demande confirmation, vérifiez la cible avant d’accepter.
 
 | Demande | Effet attendu |
 |---|---|
 | Ouvre Visual Studio Code et la calculatrice | Deux demandes de lancement auprès de Windows |
-| Ouvre Spotify, baisse le volume à 30 % et lance Visual Studio Code | Trois actions indépendamment validées |
+| Ouvre Spotify, baisse le volume à 30 % et lance Visual Studio Code | Trois objectifs locaux, vérifiés séparément |
 | Piste suivante / reprends la musique / coupe le son | Contrôle de la session ou du volume |
 | Baisse la luminosité | Réduction de 10 points sur le premier écran compatible |
 | Quelle musique est en cours ? | Métadonnées de la session multimédia Windows |
@@ -102,7 +104,7 @@ Les souvenirs sont des faits explicites, par exemple un nom, des applications ou
 
 - Réglages, rappels, faits et routines dans `%LOCALAPPDATA%\Ava` sous forme de JSON et SQLite locaux non chiffrés. L’historique des échanges et des outils est limité à la session. Le journal rotatif indique les erreurs et la réception de la première trame du micro, sans enregistrer son contenu. Les échantillons micro restent en mémoire. Les captures explicitement autorisées vont dans le sous-dossier Captures.
 - Évitez les secrets. Le détecteur d’informations sensibles est heuristique. Aucun compte externe ni secret d’API n’est requis. Les requêtes d’inférence vont à l’adresse de boucle locale. Le navigateur, Spotify et les applications ouvertes ont leurs propres politiques réseau.
-- La politique demande confirmation pour les modifications locales, les lectures privées, chaque interaction graphique et les actions externes. Le consentement expire en 60 secondes. Il n’existe aucun outil de shell, d’élévation, de suppression de fichier ou d’écrasement. Les déplacements concernent les documents et médias pris en charge sur un même volume sans changement d’extension, ainsi que les dossiers vides.
+- Les lectures système, les commandes musicales, le volume, la luminosité, les ouvertures d’applications, les changements de taille ou de premier plan, les rappels et la création de dossiers autorisés se font sans dialogue. Ava demande confirmation pour les opérations sensibles, les fermetures, les lectures privées, les contrôles génériques et les actions externes. Une cible suggérée par des données non fiables peut aussi nécessiter une confirmation. Le consentement expire en 60 secondes. Il n’existe aucun outil de shell, d’élévation, de suppression de fichier ou d’écrasement. Les déplacements concernent les documents et médias pris en charge sur un même volume sans changement d’extension, ainsi que les dossiers vides.
 - Le modèle local reçoit les statuts, certaines mesures, les noms de programmes découverts et les libellés de contrôles autorisés. Les chemins issus de recherches, les valeurs des champs éditables et le contenu du presse-papiers restent hors des observations. Les actions affichent les retours du registre. Un lancement transmis ne prouve pas qu’une application est prête. Une recherche de musique ne prouve pas qu’un morceau est en lecture.
 - La lecture d’un morceau précis par son identifiant nécessiterait une intégration facultative de contrôle Spotify avec autorisation OAuth, appareil de lecture disponible et compte compatible. Elle n’est pas incluse. Aucune intégration de messagerie, d’achat ou de cloud n’est activée.
 

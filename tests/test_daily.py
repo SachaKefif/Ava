@@ -38,16 +38,15 @@ def test_media_session_pinned_after_pause(monkeypatch):
     for action in ("pause", "play"):
         assert r.execute(Call(name="media", arguments={"action": action}), "musique", Event()).ok
     assert calls == [("pause", "Session1"), ("play", "Session1")]
-    assert approve.call_args.args[1]["lecteur"] == "Session1"
-    assert approve.call_count == 2
+    approve.assert_not_called()
 
 
-def test_player_authorization_denied_no_effect(monkeypatch):
+def test_sandbox_player_authorization_denied_no_effect(monkeypatch):
     async def player(action, lecteur="", resolve_only=False):
         assert resolve_only
         return "Lecteur"
 
     monkeypatch.setattr(media, "session_action", player)
-    r = Registry(Policy(Settings(), lambda *_: False))
+    r = Registry(Policy(Settings(), lambda *_: False, confirm_local=True))
     media.install(r)
     assert r.execute(Call(name="media", arguments={"action": "next"}), "musique", Event()).code == "denied"

@@ -65,7 +65,7 @@ def install(reg):
     def bind_session(args):
         # Pausing often moves Windows’ default session to a different player.
         # Keep follow-up transport actions with the last acknowledged session.
-        target = args["lecteur"]
+        target = args["lecteur"] or ""
         if not target and recent and time.monotonic() < recent[1]:
             target = recent[0]
         source = asyncio.run(session_action(args["action"], target, True))
@@ -74,29 +74,9 @@ def install(reg):
 
     reg.prepare["media"] = bind_session
 
-    async def sources():
-        from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
-
-        from ..permissions import sensitive
-
-        manager = await Manager.request_async()
-        ids = [s.source_app_user_model_id for s in manager.get_sessions()]
-        return [s for s in ids if len(s) <= 120 and not sensitive(s)][:8]
-
-    def describe_session(fn, scope):
-        if "players" not in scope:
-            scope["players"] = asyncio.run(sources())
-        field = fn["parameters"]["properties"]["lecteur"]
-        field["enum"] = ["", *scope["players"]]
-        field["description"] = (
-            "Omettre si le lecteur n’est pas explicitement nommé. Choisir uniquement parmi les identifiants disponibles."
-        )
-
-    reg.describe["media"] = describe_session
-
     @reg.tool()
-    def media(action: Literal["play", "pause", "next", "previous", "info"], lecteur: str = ""):
-        """Contrôler lecture, pause, piste suivante ou précédente ou lire titre et artiste. Laisser lecteur vide pour la session active, sinon nom du lecteur demandé."""
+    def media(action: Literal["play", "pause", "next", "previous", "info"], lecteur: str | None = None):
+        """Lecture en cours, y compris Spotify. next change de morceau, previous revient au précédent, play reprend, pause suspend, info lit le titre et l’artiste. Omettre lecteur sauf si le lecteur est nommé."""
         nonlocal recent
         result = asyncio.run(session_action(action, lecteur))
         if action != "info":

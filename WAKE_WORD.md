@@ -16,6 +16,21 @@ Les références sont générées au premier usage si elles sont absentes. Pour 
 
 La liste de préparation est dans ava/audio/verification.py. Piper français et, si disponible, SAPI synthétisent les références en mémoire. Seules les caractéristiques synthétiques sont écrites. Les réalisations de Piper peuvent varier entre exécutions. C’est un vérificateur de similarité, sans réseau de détection personnalisé entraîné sur plusieurs locuteurs réels. Un tel modèle mérite une comparaison si des enregistrements consentis deviennent disponibles. Il faudrait séparer les locuteurs entre apprentissage et validation, inclure des expressions proches, mélanger des bruits à différents rapports signal/bruit et comparer les rejets à taux de fausses activations égal. Aucun gain de cette option n’est présumé.
 
+## Correction du 30 décembre 2026
+
+Le changement de niveau de bruit reçu avec la capture brute a révélé une fragilité du second filtre. Avec le seuil Vosk réglé à 0,30, la première hypothèse partielle pouvait consommer l’unique vérification, avant stabilisation des mots. Le détecteur attend désormais trois hypothèses partielles consécutives ou un résultat final suffisamment fiable. Il écarte les occurrences au milieu d’autres mots reconnus, en tolérant un fragment de la fin du mot de réveil dans le court tampon initial. Au début d’une prise de parole, la comparaison spectrale estime le bruit par bande et tolère davantage de variations de timbre. Si les basses fréquences dominent pendant les trois premières tranches de 100 ms, le vérificateur retire les fréquences sous 190 Hz de sa copie du signal avant de rechercher le début de la parole. La dictée reçoit toujours les échantillons d’origine. En parole continue la vérification reste stricte. La capture, le raccourci manuel et les seuils enregistrés restent inchangés.
+
+| Signal | Résultat |
+|---|---|
+| 40 activations synthétiques bruitées, mêmes signaux avant et après | 5 acceptées avant, 37 après |
+| 40 expressions proches de cette série | 1 fausse acceptation avant, 6 après |
+| Autre passe de scripts.wake_study --configured --blind | 30/30 activations, 4/30 expressions proches acceptées et 0/15 répliques |
+| Partie 2 de Boule de suif, 1 978,84 secondes puis la même lecture avec bruit | 7 puis 3 propositions, aucune activation |
+
+Sur une passe supplémentaire, huit secondes de bruit du Realtek ont été mélangées aux voix synthétiques en mémoire, sans sauvegarde du micro. Le niveau du fond était de 1 261 RMS en unités PCM16. Avec une voix à 1 000 RMS, 12 réveils sur 20 et 1 faux positif sur 20 formulations proches. À 2 500 RMS, 17 réveils sur 20 et 4 faux positifs sur 20. Le bruit de la pièce varie selon la prise. Ces chiffres ne se comparent pas directement à une autre prise de bruit.
+
+La première série utilise Piper et SAPI français, cinq demandes et cinq formulations proches, deux hauteurs et deux niveaux de voix, sur un bruit simulé de RMS 125 en unités PCM16. Le flux traverse le traitement de veille du Listener en mode brut. Les mesures de la deuxième série passent par le banc Vosk historique. Les deux lectures du livre ne sont pas indépendantes. Les résultats ne valident pas la détection d’un locuteur réel au micro. Une expression acoustiquement proche peut encore réveiller Ava. Utiliser la calibration avant de modifier les seuils.
+
 ## Mesures du 29 décembre 2026
 
 | Données | Candidats | Acceptés | Mesure |

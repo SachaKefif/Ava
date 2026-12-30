@@ -118,7 +118,7 @@ def install(reg):
 
     @reg.tool()
     def ouvrir_application(nom: Text):
-        """Lancer ou restaurer une application par son nom exact. Si incertain, consulter applications avant. Aucun chemin ou argument."""
+        """Lancer ou restaurer directement l’application ou le jeu nommé. Résolution automatique du nom."""
         pythoncom.CoInitialize()
         try:
             if apps.resolve(nom).target != reg.local.approved["cible"]:
@@ -133,7 +133,7 @@ def install(reg):
         filtre: Annotated[str, Field(max_length=60)] = "",
         page: Annotated[int, Field(ge=1, le=500)] = 1,
     ):
-        """Lister les programmes ouverts (par défaut) ou installés (installees=true). Filtre partiel facultatif. Pages de 30 noms dès 1. Utiliser avant de cibler une application inconnue."""
+        """Lister les programmes ouverts (par défaut) ou installés (installees=true). Filtre partiel facultatif. Pages de 30 noms dès 1. Uniquement pour un inventaire demandé ou un nom manquant."""
         if installees:
             pythoncom.CoInitialize()
             try:
@@ -193,7 +193,7 @@ def install(reg):
 
     @reg.tool(parallel=True)
     def systeme(info: Literal["batterie", "cpu", "gpu", "ram", "disques", "heure", "etat"] = "etat"):
-        """Lire batterie, processeur, carte graphique, RAM, stockage ou date et heure."""
+        """Lire la mesure demandée. info est une chaîne simple : heure (date et heure), batterie, cpu, gpu, ram, disques ou etat."""
         if info == "heure":
             return datetime.now().strftime("Le %d/%m/%Y à %H h %M.")
         if info == "gpu":

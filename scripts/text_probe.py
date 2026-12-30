@@ -18,6 +18,7 @@ def main():
             Store(Path(d)),
             lambda *_: False,
             lambda k, v: calls.append(v[:2]) if k == "call" else None,
+            confirm_local=True,
         )
         for q in [
             "Quelle heure est-il ?",

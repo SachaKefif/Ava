@@ -57,7 +57,7 @@ def main():
                 if k == "tool":
                     calls.append((v.name, v.code))
 
-            a = build(Settings(temperature=0), Store(Path(d)), approve, trace)
+            a = build(Settings(temperature=0), Store(Path(d)), approve, trace, confirm_local=True)
             handle = None
             closing = False
             t = time.monotonic()

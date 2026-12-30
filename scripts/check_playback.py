@@ -73,7 +73,7 @@ async def main():
                 if k == "route":
                     print(v, flush=True)
 
-            agent = build(Settings(temperature=0), Store(Path(temp)), confirm, trace)
+            agent = build(Settings(temperature=0), Store(Path(temp)), confirm, trace, confirm_local=True)
             for request, expected, index, mode in [
                 ("Passe à la musique suivante.", "next", 1, "PLAYING"),
                 ("Reviens au titre précédent.", "previous", 0, "PLAYING"),

@@ -28,7 +28,7 @@ if __name__ == "__main__":
             metrics["tool"] = round(value.ms, 1)
 
     with TemporaryDirectory() as d:
-        a = build(cfg, Store(Path(d)), emit=emit)
+        a = build(cfg, Store(Path(d)), emit=emit, confirm_local=True)
         for text in ("combien de batterie me reste-t-il ?", "quel est mon GPU ?", "quel est le volume ?"):
             times = []
             for _ in range(5):

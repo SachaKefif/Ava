@@ -42,6 +42,16 @@ class Trace:
         elif key == "outcome":
             status, n, ok = value
             self.add("Fin", f"{status} · retours positifs {ok}/{n}")
+        elif key == "audio_stats":
+            count, peak, rms, gain = value
+            self.add(
+                "Signal · mono 16 kHz",
+                f"{count} échantillons · {count / 16000:.2f} s · pic {peak:.1f} · RMS {rms:.1f} PCM · gain Whisper ×{gain:.1f}",
+            )
+        elif key == "vad":
+            self.add("VAD Whisper", f"{value:.2f} s conservées" if value else "Aucune parole détectée")
+        elif key == "capture_info":
+            self.add("Capture", value)
         elif key == "asr":
             text, lang = value
             self.add(f"Whisper ({lang})", (text or "∅") if safe(text) else "Masqué")

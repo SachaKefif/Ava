@@ -2,10 +2,10 @@
 
 import ctypes as ct
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 import numpy as np
-from comtypes import CLSCTX_ALL, COMMETHOD, GUID, IUnknown
+from comtypes import CLSCTX_ALL, COMMETHOD, GUID, COMError, IUnknown
 from pycaw.api.audioclient import WAVEFORMATEX, IAudioClient
 from pycaw.api.mmdeviceapi import IMMEndpoint
 from pycaw.pycaw import AudioUtilities
@@ -17,6 +17,35 @@ PTR = ct.POINTER
 AUTOCONVERT_PCM = 0x80000000
 SRC_DEFAULT_QUALITY = 0x08000000
 SILENT = 2
+
+
+class AudioClientProperties(ct.Structure):
+    _fields_ = [("size", UINT), ("offload", ct.c_int32), ("category", UINT), ("options", UINT)]
+
+
+class IAudioClient2(IAudioClient):
+    _iid_ = GUID("{726778CD-F60A-4EDA-82DE-E47610CD78AA}")
+    _methods_ = (
+        COMMETHOD(
+            [],
+            ct.HRESULT,
+            "IsOffloadCapable",
+            (["in"], UINT, "category"),
+            (["out"], PTR(ct.c_int32), "supported"),
+        ),
+        COMMETHOD(
+            [], ct.HRESULT, "SetClientProperties", (["in"], PTR(AudioClientProperties), "properties")
+        ),
+        COMMETHOD(
+            [],
+            ct.HRESULT,
+            "GetBufferSizeLimits",
+            (["in"], PTR(WAVEFORMATEX), "format"),
+            (["in"], ct.c_int32, "event"),
+            (["out"], PTR(ct.c_int64), "minimum"),
+            (["out"], PTR(ct.c_int64), "maximum"),
+        ),
+    )
 
 
 class IAudioCaptureClient(IUnknown):
@@ -48,7 +77,7 @@ class IAudioRenderClient(IUnknown):
 
 
 @contextmanager
-def stream(endpoint_id, rate, interface, stop=None):
+def stream(endpoint_id, rate, interface, stop=None, *, raw=False):
     if stop is not None and stop.is_set():
         raise Failure("Flux audio annulé.")
     enumerator = AudioUtilities.GetDeviceEnumerator()
@@ -61,6 +90,10 @@ def stream(endpoint_id, rate, interface, stop=None):
     if stop is not None and stop.is_set():
         raise Failure("Flux audio annulé.")
     client = device.Activate(IAudioClient._iid_, CLSCTX_ALL, None).QueryInterface(IAudioClient)
+    if raw and capture:
+        # AudioCategory_Other, AUDCLNT_STREAMOPTIONS_RAW. Applies to this stream only.
+        props = AudioClientProperties(ct.sizeof(AudioClientProperties), 0, 0, 1)
+        client.QueryInterface(IAudioClient2).SetClientProperties(ct.byref(props))
     # PCM mono côté application. Windows conserve le format natif de l'appareil en mode partagé.
     fmt = WAVEFORMATEX(1, 1, rate, rate * 2, 2, 16, 0)
     client.Initialize(0, AUTOCONVERT_PCM | SRC_DEFAULT_QUALITY, 2_000_000, 0, ct.byref(fmt), None)
@@ -79,7 +112,31 @@ def stream(endpoint_id, rate, interface, stop=None):
             client.Reset()
 
 
-def frames(service, stop, size):
+@contextmanager
+def microphone(device, stop, prefer_raw):
+    """Retry only stream initialization, always on the same authorized endpoint."""
+    raw = prefer_raw and device.integrated and not device.bluetooth
+    if raw:
+        # Import before Start so the audio ring cannot overflow during DLL loading.
+        import scipy.signal  # noqa: F401
+    with ExitStack() as stack:
+        try:
+            _, service = stack.enter_context(stream(device.id, 16000, IAudioCaptureClient, stop, raw=raw))
+        except (COMError, OSError):
+            if not raw or stop.is_set():
+                raise
+            raw = False
+            _, service = stack.enter_context(stream(device.id, 16000, IAudioCaptureClient, stop))
+        yield service, raw
+
+
+def frames(service, stop, size, *, raw=False):
+    if raw:
+        # Suppress rumble below the speech band. Keep filter state between packets.
+        from scipy.signal import butter, sosfilt
+
+        sos = butter(2, 100, btype="highpass", fs=16000, output="sos").astype("float32")
+        state = np.zeros((len(sos), 2), dtype="float32")
     pending = bytearray()
     last_packet = time.monotonic()
     while not stop.is_set():
@@ -95,8 +152,12 @@ def frames(service, stop, size):
             service.ReleaseBuffer(count)
         last_packet = time.monotonic()
         while len(pending) >= size * 2 and not stop.is_set():
-            yield np.frombuffer(pending[: size * 2], dtype="<i2").astype("float32") / 32768
+            x = np.frombuffer(pending[: size * 2], dtype="<i2").astype("float32") / 32768
             del pending[: size * 2]
+            if raw:
+                x, state = sosfilt(sos, x, zi=state)
+                np.clip(x, -1, 1, out=x)
+            yield x
 
 
 def play(endpoint_id, samples, rate, cancel, emit):

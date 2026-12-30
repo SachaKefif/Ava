@@ -118,21 +118,21 @@ def test_output_default_is_multimedia_not_microphone(monkeypatch):
 
 def fake_audio(monkeypatch, opened, closed, ready, available):
     @contextmanager
-    def stream(endpoint_id, rate, interface, stop):
-        opened.append(endpoint_id)
+    def microphone(device, stop, prefer_raw):
+        opened.append(device.id)
         ready.set()
         try:
-            yield None, None
+            yield None, False
         finally:
-            closed.append(endpoint_id)
+            closed.append(device.id)
 
-    def frames(service, stop, size):
+    def frames(service, stop, size, *, raw):
         while not stop.wait(0.01):
             yield np.zeros(size, dtype="float32")
 
     monkeypatch.setattr("ava.audio.input.endpoints", lambda _: list(available))
     monkeypatch.setattr("ava.audio.input.Wake", lambda _: SimpleNamespace(reset=lambda: None))
-    fake = SimpleNamespace(stream=stream, frames=frames, IAudioCaptureClient=object())
+    fake = SimpleNamespace(microphone=microphone, frames=frames)
     monkeypatch.setitem(sys.modules, "ava.audio.wasapi", fake)
     import ava.audio
 
@@ -188,7 +188,7 @@ def test_disconnection_never_reopens_bluetooth(monkeypatch):
     fake_audio(monkeypatch, opened, closed, ready, available)
     import ava.audio
 
-    def disconnected(_, stop, size):
+    def disconnected(_, stop, size, *, raw):
         available.remove(INTERNAL)
         raise OSError("device removed")
         yield
@@ -209,7 +209,7 @@ def test_push_to_talk_only_opens_selected_mic_until_end(monkeypatch):
     fake_audio(monkeypatch, opened, closed, ready, [BT, USB, INTERNAL])
     import ava.audio
 
-    def utterance(_, stop, size):
+    def utterance(_, stop, size, *, raw):
         for i in range(40):
             if stop.is_set():
                 break

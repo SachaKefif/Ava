@@ -1,5 +1,4 @@
 import ctypes
-import json
 import logging
 import re
 import threading
@@ -12,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 from ..audio.input import Listener, transcript
 from ..audio.speech import Speech
 from ..config import DATA
-from ..permissions import normal, sensitive
+from ..permissions import confirmation_text, normal, sensitive
 from ..registry import Cancelled, Failure
 from ..runtime import build
 from ..storage import Store
@@ -23,9 +22,10 @@ from .trace import Trace
 
 
 class Controller(QObject):
-    def __init__(self, cfg, root=DATA):
+    def __init__(self, cfg, root=DATA, *, dictation_only=False):
         super().__init__()
         self.cfg = cfg
+        self.dictation_only = dictation_only
         self.store = Store(root)
         self.bridge = Bridge()
         self.bridge.event.connect(self.receive)
@@ -91,6 +91,10 @@ class Controller(QObject):
         self.cancelled.set()
         if self.listener:
             self.listener.interrupt()
+        if self.dialog:
+            self.dialog.testing = False
+            if self.cfg.muted:
+                self.dialog.clip = None
         if not self.busy.is_set():
             self.panel.change("idle")
         self.panel.show_text("Interrompu. Une action déjà transmise peut se terminer.")
@@ -181,7 +185,14 @@ class Controller(QObject):
                 return
         p = self.panel
         self.trace.event(k, v)
-        if k == "state":
+        if k == "probe":
+            if self.dialog and self.dialog.isVisible() and self.dialog.testing:
+                self.dialog.testing = False
+                self.dialog.clip = v
+                self.start_job("", samples=v, test=True)
+            elif not self.busy.is_set():
+                p.change("idle")
+        elif k == "state":
             if v == "listening":
                 self.started_at = time.perf_counter()
                 p.show_text("")
@@ -191,9 +202,7 @@ class Controller(QObject):
         elif k == "confirm":
             name, args, event, result = v
             if not self.cancelled.is_set():
-                description = json.dumps(args, ensure_ascii=False, indent=2)
-
-                result.append(confirm(p, "Autorisation requise", name + "\n" + description))
+                result.append(confirm(p, "Confirmation", confirmation_text(name, args)))
             event.set()
         elif k == "tool":
             self.private |= v.private
@@ -222,6 +231,8 @@ class Controller(QObject):
             p.refresh()
         elif k in ("notice", "error", "mic_error"):
             if k == "mic_error":
+                if self.dialog:
+                    self.dialog.testing = False
                 self.ready = False
             if k != "notice":
                 if k != "mic_error" or p.orb.timer.isActive():
@@ -243,7 +254,7 @@ class Controller(QObject):
 
     def audio(self, samples, woken):
         if not self.cfg.muted:
-            self.start_job("", samples, woken)
+            self.start_job("", samples, woken, test=self.dictation_only)
 
     def test_voice(self, output=None):
         self.start_job("", announcement="Bonjour, je suis Ava.", output=output)
@@ -253,7 +264,9 @@ class Controller(QObject):
             self.listener.interrupt()
         return self.start_job(text)
 
-    def start_job(self, text, samples=None, woken=False, announcement="", output=None):
+    def start_job(
+        self, text, samples=None, woken=False, announcement="", output=None, *, test=False, replay=None
+    ):
         if self.busy.is_set() or self.closing:
             return False
         self.busy.set()
@@ -268,13 +281,41 @@ class Controller(QObject):
                 nonlocal text
                 self.emit(
                     "begin",
-                    "Synthèse"
+                    "Test micro"
+                    if test
+                    else "Réécoute"
+                    if replay is not None
+                    else "Synthèse"
                     if announcement
                     else ("OK Ava" if woken else "Micro" if samples is not None else "Clavier"),
                 )
+                if replay is not None:
+                    import pythoncom
+
+                    from ..audio.devices import speaker_id
+                    from ..audio.wasapi import play
+
+                    self.emit("state", "speaking")
+                    pythoncom.CoInitialize()
+                    try:
+                        play(speaker_id(self.cfg), replay, 16000, ev, self.emit)
+                    except Exception as exc:
+                        raise Failure(
+                            "Réécoute impossible. Vérifiez la sortie dans Réglages → Audio."
+                        ) from exc
+                    finally:
+                        pythoncom.CoUninitialize()
+                    return
                 if samples is not None:
                     self.emit("state", "transcribing")
-                    raw = self.speech.transcribe(samples, ev, woken)
+                    try:
+                        raw = self.speech.transcribe(samples, ev, woken)
+                    except (Failure, Cancelled):
+                        raise
+                    except Exception as exc:
+                        raise Failure(f"Transcription Whisper interrompue ({type(exc).__name__}).") from exc
+                    if test:
+                        return
                     text = transcript(raw, woken)
                     if not text:
                         self.emit("route", "Aucune transcription")

@@ -57,7 +57,7 @@ def main():
                     value = params.get("action") or params.get("nom") or params.get("info")
                     events.append((name, normal(value) if value and not private else ""))
 
-            agent = build(cfg, Store(Path(root)), lambda *_: False, trace)
+            agent = build(cfg, Store(Path(root)), lambda *_: False, trace, confirm_local=True)
             for text, clip in corpus:
                 events.clear()
                 raw = speech.transcribe(clip, Event(), True)

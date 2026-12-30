@@ -1,4 +1,4 @@
-"""Read-only packaged checks. Synthetic PCM stays in memory."""
+"""Packaged checks. Live microphone input requires --check-mic. PCM stays in memory."""
 
 import json
 import threading
@@ -77,6 +77,7 @@ def check(app):
                     Call(name=tool, arguments=args), "Diagnostic local", threading.Event()
                 )
                 record(tool, r.code if r.ok or r.code == "failed" else r.text)
+            c.agent.reg.policy.confirm_local = True
             c.agent.reg.policy.confirm = lambda *_: False
             c.submit("quelle heure est-il ?")
             for _ in range(2400):
@@ -139,3 +140,74 @@ def check(app):
             record("error", traceback.format_exc())
             sys_exit = 1
             raise SystemExit(sys_exit)
+
+
+def check_mic(app):
+    """Run the real hotkey path once, with dictation only. Report numbers, never words."""
+    import ctypes
+
+    from PySide6.QtCore import Qt
+
+    from .desktop.controller import Controller
+
+    path = DATA / "mic-check.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    report = {"finished": False}
+
+    def write():
+        path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    def observe(k, v):
+        if k == "listener":
+            _, k, v = v
+        if k == "state" and v == "listening":
+            mic = c.listener.active_mic
+            report.update(
+                listening=True, raw=c.listener.raw, integrated=bool(mic and mic.integrated), rate=16000
+            )
+            write()
+        elif k == "audio_stats":
+            report.update(samples=v[0], peak=round(v[1], 2), rms=round(v[2], 2), gain=round(v[3], 2))
+        elif k == "vad":
+            report["vad_seconds"] = v
+        elif k == "asr":
+            report["words"] = len(v[0].split())
+        elif k == "metric":
+            report[v[0] + "_ms"] = round(v[1])
+        elif k in ("mic_error", "error"):
+            report["error"] = v
+        elif k == "finish":
+            report["finished"] = True
+
+    write()
+    with TemporaryDirectory() as root:
+        c = None
+        try:
+            cfg = Settings.load()
+            if cfg.muted:
+                report["error"] = "Micro coupé dans Ava."
+                return
+            c = Controller(
+                cfg.model_copy(update={"wake": False, "speech": False}), Path(root), dictation_only=True
+            )
+            c.panel.setAttribute(Qt.WA_DontShowOnScreen)
+            c.panel.orb.setAttribute(Qt.WA_DontShowOnScreen)
+            c.bridge.event.connect(observe)
+            c.start()
+            c.tick.stop()
+            # Deliver WM_HOTKEY only to our private test window. No global input injection.
+            if not ctypes.windll.user32.PostMessageW(c.hwnd, 0x0312, 1, 0):
+                raise ctypes.WinError()
+            end = time.monotonic() + 60
+            while not report["finished"] and "error" not in report and time.monotonic() < end:
+                app.processEvents()
+                time.sleep(0.02)
+            if not report["finished"]:
+                report.setdefault("error", "Délai du test dépassé.")
+        except Exception as exc:
+            report["error"] = type(exc).__name__
+        finally:
+            if c:
+                c.quit()
+                report["closed"] = not c.listener or not c.listener.is_alive()
+            write()

@@ -50,6 +50,7 @@ class Settings(BaseModel):
     models: Path = Path(r"D:\Ava\models")
     whisper: str = Field("base", pattern=r"^[a-zA-Z0-9_.-]+$")
     device: Literal["cpu", "cuda"] = "cpu"
+    raw_mic: bool = True
     mic: str = "integrated"
     speaker: str = "default"
     bluetooth_consent: str = ""

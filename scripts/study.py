@@ -89,7 +89,7 @@ def run(row, model, root):
             events.append([k, v[0], v[1] if v[0] in ("agir_controle", "inspecter_interface") else {}])
 
     try:
-        agent = build(cfg, store, approve, emit)
+        agent = build(cfg, store, approve, emit, confirm_local=True)
         agent.reg.policy.visible = lambda h: bool(
             child and win32process.GetWindowThreadProcessId(h)[1] == child.pid
         )

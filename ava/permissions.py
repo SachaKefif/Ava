@@ -24,7 +24,8 @@ class Policy:
         n for n, m in CATALOG.items() if m.risk in {"sensible", "externe", "interaction", "lecture privée"}
     }
 
-    def __init__(self, cfg, confirm):
+    def __init__(self, cfg, confirm, *, confirm_local=False):
+        self.confirm_local = confirm_local
         self.cfg, self.confirm = cfg, confirm
 
     def visible(self, hwnd):
@@ -39,12 +40,14 @@ class Policy:
             raise PermissionError("Données potentiellement sensibles.")
         if routine and name in {"capture", "presse_papiers", "memoriser", "oublier"}:
             raise PermissionError("Action directe uniquement.")
-        # Fail closed for extensions. After exposure to untrusted data every effect
-        # needs independent, one-operation consent. No voice/model confirmations.
         risk = risk or (self.CATALOG[name].risk if name in self.CATALOG else "sensible")
         harmless = risk == "lecture" or (
             name in {"volume", "luminosite", "media"} and args.get("action") in ("get", "info")
         )
+        # Explicitly bounded native actions are reversible. Never use UI text
+        # or a suggested application from an untrusted window to grant consent.
+        if risk == "local" and not self.confirm_local and not observed:
+            return
         if not harmless:
             start = time.monotonic()
             preview = {"objectif": request, "risque": risk, **args}
@@ -68,3 +71,76 @@ class Policy:
         ):
             raise PermissionError("Dossier hors des emplacements autorisés.")
         return p.resolve()
+
+
+def confirmation_text(name, args):
+    """Plain text in the existing native dialog. Never render tool JSON or markup."""
+
+    def value(key):
+        text = str(args.get(key, ""))
+        return " ".join("".join(c for c in text if unicodedata.category(c) != "Cf").split())
+
+    title = value("titre") or value("nom") or value("application")
+    if name == "alimentation":
+        return {
+            "verrouiller": "Verrouiller ce PC ?",
+            "veille": "Mettre ce PC en veille ?",
+            "arreter": "Éteindre ce PC ? Enregistrez votre travail avant de continuer.",
+            "redemarrer": "Redémarrer ce PC ? Enregistrez votre travail avant de continuer.",
+        }.get(value("action"), "Modifier l’état de ce PC ?")
+    if name == "agir_controle":
+        verb = {
+            "activer": "Activer",
+            "basculer": "Basculer",
+            "selectionner": "Sélectionner",
+            "cliquer": "Cliquer sur",
+        }.get(value("action"), "Envoyer la flèche " + value("action") + " à")
+        return f"{verb} « {value('controle') or value('type')} » dans {value('application')} ({value('fenetre')}) ?"
+    if name == "presse_papiers":
+        return (
+            "Remplacer le contenu du presse-papiers ?"
+            if value("texte")
+            else "Lire le contenu du presse-papiers ?"
+        )
+    if name in {"media", "volume", "luminosite"}:
+        action = value("action")
+        if name == "media":
+            verb = {
+                "next": "Passer au morceau suivant",
+                "previous": "Revenir au morceau précédent",
+                "pause": "Mettre en pause",
+                "play": "Reprendre la lecture",
+            }.get(action, "Contrôler la lecture")
+            return f"{verb} sur {value('lecteur').split('!')[0].split('_')[0]} ?"
+        target = "le volume" if name == "volume" else "la luminosité"
+        amount = value("valeur")
+        return {
+            "set": f"Régler {target} à {amount} % ?",
+            "up": f"Augmenter {target} de {amount} points ?",
+            "down": f"Baisser {target} de {amount} points ?",
+            "mute": "Couper le son ?",
+            "unmute": "Rétablir le son ?",
+        }.get(action, f"Modifier {target} ?")
+    return {
+        "fermer": f"Fermer « {title} » ? Vérifiez que votre travail est enregistré.",
+        "ouvrir_application": f"Ouvrir {value('application') or title} ?",
+        "fenetre": f"{value('action').capitalize()} la fenêtre « {title} » ?",
+        "observer_bureau": "Lire les titres des fenêtres ouvertes ?",
+        "inspecter_interface": f"Lire les commandes et les libellés de « {title} » ?",
+        "observer_image": f"Analyser une image de « {title} » ?",
+        "capture": "Enregistrer une capture de l’écran sur ce PC ?",
+        "web": f"Ouvrir {value('destination') or value('adresse')} dans le navigateur ?",
+        "recherche_web": f"Rechercher « {value('termes')} » sur Internet ?",
+        "spotify": f"Rechercher « {value('recherche')} » sur Spotify ?",
+        "deplacer": f"Déplacer « {value('source')} » vers « {value('destination')} » ?",
+        "ouvrir_fichier": f"Ouvrir « {value('chemin')} » ?",
+        "creer_dossier": f"Créer le dossier « {value('chemin')} » ?",
+        "lister": f"Afficher le contenu de {value('dossier') or 'vos dossiers autorisés'} ?",
+        "chercher_fichiers": f"Rechercher « {value('nom') or value('extension') or 'tous les fichiers'} » dans {value('dossier') or 'vos dossiers autorisés'} ?",
+        "memoriser": f"Retenir « {value('texte')} » sur ce PC ?",
+        "souvenirs": "Afficher vos souvenirs enregistrés ?",
+        "oublier": f"Effacer le souvenir « {value('souvenir')} » ?",
+        "rappel": f"Programmer le rappel « {value('texte')} » ?",
+        "rappels": "Afficher vos prochains rappels ?",
+        "annuler_rappel": f"Supprimer le rappel n° {value('identifiant')} ?",
+    }.get(name, "Autoriser cette action supplémentaire ?")

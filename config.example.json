@@ -12,6 +12,7 @@
   "models": "D:\\Ava\\models",
   "whisper": "base",
   "device": "cpu",
+  "raw_mic": true,
   "mic": "integrated",
   "speaker": "default",
   "muted": false,

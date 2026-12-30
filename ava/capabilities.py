@@ -62,10 +62,9 @@ CATALOG = dict(
             [
                 (
                     "media",
-                    "contrôle de la musique en cours, titre précédent ou suivant, pause et reprise",
+                    "lecture musicale dans tout lecteur (dont Spotify), retour au titre précédent, changement de piste, pause, reprise et identification du morceau",
                     "local",
                 ),
-                ("spotify", "recherche musicale", "externe"),
                 ("volume", "volume sonore en pourcentage ou sourdine", "local"),
                 ("luminosite", "luminosité écran", "local"),
             ],
@@ -75,7 +74,7 @@ CATALOG = dict(
             "dossier autorisé",
             "chemin absolu, aucun écrasement",
             [
-                ("creer_dossier", "création de répertoire", "sensible"),
+                ("creer_dossier", "création de répertoire", "local"),
                 ("deplacer", "déplacement ou renommage", "sensible"),
                 ("lister", "contenu du dossier", "lecture privée"),
                 ("chercher_fichiers", "recherche de fichiers", "lecture privée"),
@@ -86,7 +85,11 @@ CATALOG = dict(
             "internet",
             "navigateur par défaut",
             "affichage seulement",
-            [("web", "ouverture URL ou favori", "externe"), ("recherche_web", "recherche web", "externe")],
+            [
+                ("web", "ouverture URL ou favori", "externe"),
+                ("recherche_web", "recherche web", "externe"),
+                ("spotify", "recherche musicale par titre ou artiste, sans contrôle de lecture", "externe"),
+            ],
         ),
         *group(
             "organisation",
@@ -120,6 +123,9 @@ class Discovery:
         for name, tool in reg.tools.items():
             if name != "clarifier":
                 self.groups.setdefault(tool.meta.family, {})[name] = tool
+                # Windows exposes both display and sound settings as hardware controls.
+                if name in {"luminosite", "volume"}:
+                    self.groups.setdefault("ordinateur", {})[name] = tool
 
     def index(self):
         return {key: ", ".join(t.meta.effect for t in items.values()) for key, items in self.groups.items()}

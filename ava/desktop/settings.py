@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMessageBox,
     QPlainTextEdit,
+    QProgressBar,
     QScrollArea,
     QSizePolicy,
     QSpinBox,
@@ -49,6 +50,7 @@ FIELDS = {
         ("mic", "Microphone"),
         ("speaker", "Sortie de la voix"),
         ("muted", "Couper complètement le micro"),
+        ("raw_mic", "Mode brut du micro intégré"),
         ("wake", "Détection « OK Ava »"),
         ("threshold", "Seuil de détection"),
         ("verify_threshold", "Seuil acoustique"),
@@ -221,7 +223,37 @@ class Preferences(QDialog):
         self.tabs.addTab(self.logs, "Historique")
         debug = QWidget()
         layout = QVBoxLayout(debug)
-        layout.addWidget(label("Diagnostic de la session · demandes récentes", "head"))
+        layout.addWidget(label("Diagnostic du microphone", "head"))
+        self.testing = False
+        self.clip = None
+        self.signal_text = label("", "sub")
+        self.signal_text.setWordWrap(True)
+        layout.addWidget(self.signal_text)
+        self.signal_bar = QProgressBar()
+        self.signal_bar.setRange(0, 80)
+        self.signal_bar.setTextVisible(False)
+        self.signal_bar.setFixedHeight(7)
+        self.signal_bar.setStyleSheet(
+            "QProgressBar {background:#292c39;border:0;border-radius:3px;} QProgressBar::chunk {background:#96a7ff;border-radius:3px;}"
+        )
+        layout.addWidget(self.signal_bar)
+        self.level_text = label("", "sub")
+        self.level_text.setWordWrap(True)
+        layout.addWidget(self.level_text)
+        self.record_button = button("Tester le micro · 6 s", self.record_test)
+        self.replay_button = button("Réécouter", self.replay_test)
+        layout.addLayout(row(self.record_button, self.replay_button))
+        hint = label(
+            "Parlez sans « OK Ava ». Dictée seule, sans action. Le son reste en mémoire jusqu’à la fermeture des réglages.",
+            "sub",
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.finished.connect(self.end_test)
+        self.mic_timer = QTimer(self)
+        self.mic_timer.timeout.connect(self.update_meter)
+        self.tabs.currentChanged.connect(self.monitor)
+        self.update_meter()
         self.trace = QPlainTextEdit()
         self.trace.setReadOnly(True)
         self.trace.setPlaceholderText("Dites une commande ou utilisez la saisie au clavier.")
@@ -352,7 +384,78 @@ class Preferences(QDialog):
             if box.findText(n) < 0:
                 box.addItem(n)
 
+    def monitor(self, index):
+        if self.tabs.tabText(index) == "Diagnostic":
+            self.update_meter()
+            self.mic_timer.start(100)
+        else:
+            self.mic_timer.stop()
+
+    def record_test(self):
+        listener = self.c.listener
+        if listener and not (
+            self.c.cfg.muted or self.c.busy.is_set() or listener.recording or listener.manual()
+        ):
+            self.clip = None
+            self.testing = True
+            listener.test.set()
+            self.update_meter()
+
+    def end_test(self, result):
+        self.mic_timer.stop()
+        self.timer.stop()
+        if self.testing and self.c.listener:
+            self.c.listener.interrupt()
+            self.c.panel.change("idle")
+        self.testing = False
+        self.clip = None
+
+    def replay_test(self):
+        if self.clip is not None and not self.c.cfg.muted:
+            self.c.start_job("", replay=self.clip)
+
+    def update_meter(self):
+        import math
+
+        listener = self.c.listener
+        device = listener.active_mic if listener else None
+        enabled = bool(
+            listener
+            and not self.c.cfg.muted
+            and not self.c.busy.is_set()
+            and not listener.recording
+            and not listener.manual()
+            and not self.testing
+        )
+        self.record_button.setEnabled(enabled)
+        self.replay_button.setEnabled(enabled and self.clip is not None)
+        meter = listener.meter if device and not self.c.cfg.muted else None
+        if device:
+            mode = "brut filtré" if listener.raw else "standard"
+            self.signal_text.setText(
+                f"{device.label}\nWASAPI {mode} · mono 16 000 Hz · PCM 16 bits → float32"
+            )
+        else:
+            selected = self.fields["mic"].currentText()
+            status = "coupé" if self.c.cfg.muted else "flux fermé"
+            self.signal_text.setText(f"{selected} · {status}")
+        if meter and not self.c.busy.is_set():
+            peak, rms, threshold, seconds = meter
+            db = round(20 * math.log10(max(1, peak) / 32768))
+            self.signal_bar.setValue(max(0, min(80, 80 + db)))
+            activity = "signal actif" if rms >= threshold else "sous le seuil"
+            self.level_text.setText(
+                f"Pic {peak:.0f} ({db} dBFS) · RMS {rms:.1f} · seuil {threshold:.0f} PCM\n{activity} · capture {seconds:.2f} s"
+            )
+        else:
+            self.signal_bar.setValue(0)
+            self.level_text.setText(
+                "Traitement en cours…" if self.c.busy.is_set() else "En attente de signal"
+            )
+        self.record_button.setText("Parlez maintenant…" if self.testing else "Tester le micro · 6 s")
+
     def clear_trace(self):
+        self.clip = None
         self.c.trace.items.clear()
         self.trace.clear()
 

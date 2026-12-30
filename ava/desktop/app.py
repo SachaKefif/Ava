@@ -29,6 +29,11 @@ def run():
         QTimer.singleShot(4350, app.quit)
         app.exec()
         return
+    if "--check-mic" in sys.argv:
+        from ..diagnostics import check_mic
+
+        check_mic(app)
+        return
     if "--check" in sys.argv:
         from ..diagnostics import check
 

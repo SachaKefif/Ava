@@ -1,5 +1,19 @@
 # Ava en usage quotidien
 
+## Réveil, choix d’outil et autorisations du 30 décembre 2026
+
+Le poste utilise Qwen2.5 7B et, pour la dictée sur CPU, Whisper Small. Les résultats du [test de réveil](WAKE_WORD.md) et du [contrôle de capture Realtek](MICROPHONE.md) couvrent des étapes différentes.
+
+- 141 tests automatisés réussis. Les essais de permissions couvrent les actions locales sans dialogue, les opérations sensibles, les demandes provenant de données non fiables et la présentation des confirmations.
+- Sur 18 requêtes simples passées en texte avec le contexte de dictée, Qwen a proposé la fonction attendue dans les 18 cas sans inspecter une fenêtre. La liste comprend lancement de Spotify, calculatrice, jeu, musique, batterie, heure, volume et fermeture. Les effets ont été bloqués par le banc de test. L’heure et la batterie dans la même question ont déclenché deux lectures. Une demande explicite sur un contrôle visuel a bien proposé une inspection.
+- Pour trois variantes de lancement de Spotify avec changement de volume, le premier outil proposé est le lancement de l’application. Le banc a refusé cette première action, la suite reste à vérifier.
+- Activité réelle avec `python -m scripts.check_playback` et un lecteur Windows isolé et muet. Dix changements sur dix vérifiés par relecture de la piste ou de l’état, un appel média par commande. Médiane 1,10 s de la demande écrite au contrôle de l’effet sur la dernière passe, hors dictée. Une passe antérieure a pris 13,8 s pour sa première demande.
+- Huit essais synthétiques en mode brut avec les réglages enregistrés et deux voix françaises. Les huit réveils ont fourni un extrait à Whisper. Les demandes de calculatrice, de changement de musique et d’heure ont été correctement transcrites avec les deux voix. « Lance Spotify » a été mal transcrit deux fois. Aucun ordre issu de ces extraits n’a été exécuté.
+
+Le contrôle intégré de l’exécutable a réussi sur « OK Ava, ouvre Spotify » et « OK Ava, quelle heure est-il ? » avec la configuration de diagnostic et des phrases synthétiques. Le binaire installé contient les 36 modules Ava vérifiés. Au redémarrage en arrière-plan, le journal confirme la réception des premières trames du micro intégré à 16 kHz, sans Bluetooth. Le réveil à la voix de l’utilisateur reste à vérifier.
+
+## Historique avant les corrections du 30 décembre
+
 Mesures locales du 29 décembre 2026 sous Windows 11, RTX 4060 Laptop 8 Go, Ollama et Qwen2.5 7B. Les trois niveaux de mesure sont distincts. Un réveil peut réussir alors que la dictée échoue. Un appel bien choisi peut échouer sur la machine. Les résultats d’exécution ci-dessous utilisent des demandes écrites en français et un contrôle indépendant de l’état Windows. Ils excluent la dictée et le délai humain de confirmation.
 
 ## Ouvrir et fermer une application ou un jeu

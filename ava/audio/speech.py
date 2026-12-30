@@ -21,6 +21,23 @@ def resample(samples, source, target=16000):
     return resample_poly(samples, int(target) // g, int(source) // g).astype("float32")
 
 
+def prepare(samples):
+    """Mono float PCM from the capture worker, already at 16 kHz. Never scale twice."""
+    import numpy as np
+
+    x = np.asarray(samples)
+    if x.ndim != 1 or not x.size or x.dtype.kind != "f" or not np.isfinite(x).all():
+        raise Failure("Entrée Whisper invalide. Signal mono flottant attendu.")
+    x = np.ascontiguousarray(x, dtype=np.float32)
+    peak = float(np.max(np.abs(x)))
+    rms = float(np.sqrt(np.mean(x * x)))
+    if peak > 1.01:
+        raise Failure("Entrée Whisper hors de la plage de -1 à 1.")
+    # Leave digital silence/dither alone. Limit gain to 24 dB and leave headroom.
+    gain = min(16.0, 0.35 / peak) if 8 / 32768 <= peak < 0.35 and rms >= 1.5 / 32768 else 1.0
+    return (x * gain if gain != 1 else x), (len(x), peak * 32768, rms * 32768, gain)
+
+
 class Speech:
     def __init__(self, cfg, emit=lambda *_: None):
         self.cfg, self.emit = cfg, emit
@@ -110,7 +127,9 @@ class Speech:
     def decode(self, samples, cancel, woken):
         if cancel.is_set():
             raise Cancelled()
-        segments, _ = self.stt.transcribe(
+        samples, stats = prepare(samples)
+        self.emit("audio_stats", stats)
+        segments, info = self.stt.transcribe(
             samples,
             language="fr",
             task="transcribe",
@@ -120,6 +139,8 @@ class Speech:
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 450, "speech_pad_ms": 350, "threshold": 0.35},
         )
+        if info is not None:
+            self.emit("vad", info.duration_after_vad)
         raw = " ".join(s.text.strip() for s in segments).strip()
         self.emit("asr", (raw, "fr"))
         return raw

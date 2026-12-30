@@ -91,3 +91,49 @@ def test_audio_preferences_keep_independent_devices_and_require_consent(tmp_path
         prefs.close()
         c.panel.orb.dispose()
         c.panel.tray.hide()
+
+
+def test_live_probe_is_isolated_and_forgotten(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    import numpy as np
+
+    from ava.audio.input import Listener
+
+    app = QApplication.instance() or QApplication([])
+    c = Controller(Settings(wake=False), tmp_path)
+    c.panel.orb.setAttribute(Qt.WA_DontShowOnScreen)
+    c.listener = Listener(c.cfg, Mock(), Mock(), c.busy)
+    c.dialog = prefs = Preferences(c)
+    prefs.setAttribute(Qt.WA_DontShowOnScreen)
+    prefs.show()
+    c.agent.ask = Mock()
+
+    def transcribe(x, cancel, woken):
+        assert len(x) == 96000 and not woken
+        c.emit("vad", 1.3)
+        c.emit("asr", ("Ouvre la calculatrice.", "fr"))
+        return "Ouvre la calculatrice."
+
+    monkeypatch.setattr(c.speech, "transcribe", transcribe)
+    try:
+        prefs.record_test()
+        assert c.listener.test.is_set()
+        c.listener.test.clear()
+        c.receive("listener", (c.listener, "probe", np.zeros(96000, "f")))
+        for _ in range(100):
+            app.processEvents()
+            if not c.busy.is_set():
+                break
+            time.sleep(0.01)
+        prefs.update_status()
+        assert "VAD Whisper" in prefs.trace.toPlainText()
+        assert "Ouvre la calculatrice." in prefs.trace.toPlainText()
+        c.agent.ask.assert_not_called()
+        assert prefs.clip is not None
+        prefs.close()
+        assert prefs.clip is None
+    finally:
+        prefs.close()
+        c.panel.orb.dispose()
+        c.panel.tray.hide()

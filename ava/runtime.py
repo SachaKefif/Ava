@@ -5,8 +5,8 @@ from .registry import Registry
 from .tools import accessibility, files, media, utilities, windows
 
 
-def build(cfg, store, confirm=lambda *_: False, emit=lambda *_: None, vision=None):
-    registry = Registry(Policy(cfg, confirm))
+def build(cfg, store, confirm=lambda *_: False, emit=lambda *_: None, vision=None, *, confirm_local=False):
+    registry = Registry(Policy(cfg, confirm, confirm_local=confirm_local))
     for module in (windows, media, files, utilities, accessibility, store):
         module.install(registry)
     if vision is not None:

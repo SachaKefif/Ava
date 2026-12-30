@@ -148,7 +148,6 @@ class Registry:
         self.policy = policy
         self.tools = {}
         self.prepare = {}
-        self.describe = {}
         self.local = threading.local()
 
     def checkpoint(self):
@@ -226,7 +225,7 @@ class Registry:
 
                 preview = describe(scope, args)
             self.policy.authorize(
-                name, preview, request, routine, observed=bool(scope.get("external")), risk=tool.meta.risk
+                name, preview, request, routine, observed=bool(scope.get("untrusted")), risk=tool.meta.risk
             )
             timeout = self.policy.cfg.tool_timeout
 

@@ -15,36 +15,64 @@ LOG = logging.getLogger(__name__)
 
 
 def transcript(text, woken):
-    return WAKE.sub("", text).strip()
+    return (WAKE.sub("", text) if woken else text).strip()
 
 
 class Recorder:
     """80 ms frames, a short noise history and a long rolling pre-roll."""
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, raw=False):
         self.cfg = cfg
         self.ring = deque(maxlen=32)
-        self.noise = cfg.noise / 3
+        self.raw = raw
+        self.noise = 125 if raw else cfg.noise / 3
+        self.background = deque(maxlen=32)
+        self.rms = self.peak = 0.0
+        self.threshold = cfg.noise
+        self.count = 0
         self.recording = False
         self.frames = []
         self.voiced = self.quiet = 0
 
-    def begin(self, woken):
+    def begin(self, woken, *, test=False):
         self.recording = True
         self.woken = woken
-        self.frames = list(self.ring)
+        self.test = test
+        # A manual request needs only the most recent 240 ms, never the wake buffer.
+        self.frames = list(self.ring) if woken else list(self.ring)[-3:]
+        if test:
+            self.frames.clear()
+        self.recent = deque(maxlen=24)
         self.ring.clear()
         self.voiced = self.quiet = self.count = 0
 
     def feed(self, x):
-        rms = float(np.sqrt(np.mean(np.square(x)))) * 32768
-        threshold = max(self.cfg.noise, min(2400, self.noise * 2.7))
+        self.peak = float(np.max(np.abs(x))) * 32768
+        self.rms = rms = float(np.sqrt(np.mean(np.square(x)))) * 32768
+        self.threshold = threshold = max(self.cfg.noise, min(2400, self.noise * (1.9 if self.raw else 2.7)))
         if not self.recording:
             self.ring.append(x)
-            self.noise = 0.98 * self.noise + 0.02 * min(rms, threshold)
+            if self.raw:
+                self.background.append(rms)
+                if len(self.background) >= 4:
+                    self.noise = sorted(self.background)[len(self.background) // 4]
+            else:
+                self.noise = 0.98 * self.noise + 0.02 * min(rms, threshold)
             return
         self.frames.append(x)
         self.count += 1
+        self.recent.append(rms)
+        if not self.woken and len(self.recent) >= 12:
+            # When PTT starts a cold stream there is no ambient pre-roll. Track
+            # its lower quartile so steady fan noise does not hold it open.
+            floor = sorted(self.recent)[len(self.recent) // 4]
+            if self.raw and not self.background:
+                threshold = max(self.cfg.noise, min(2400, floor * 1.9))
+            # Quiet but varying audio may be real speech below the configured
+            # idle gate. Permit it to extend PTT only, never automatic activation.
+            if floor < 8 and threshold > 30:
+                threshold = max(2, floor * 2.5)
+            self.threshold = threshold
         if rms >= threshold:
             self.voiced += 1
             self.quiet = 0
@@ -54,7 +82,12 @@ class Recorder:
         # Laisser le temps de parler après l’apparition de la sphère.
         grace = self.woken and self.voiced <= 4 and self.count < 36
         ended = not grace and self.voiced >= 2 and self.quiet * 0.08 >= self.cfg.silence
-        if ended or self.count * 0.08 >= self.cfg.seconds or (self.voiced < 2 and self.count >= 45):
+        if self.test:
+            ended = self.count >= 75
+        else:
+            # Give quiet speakers time to finish even below the energy threshold.
+            ended = ended or self.count * 0.08 >= self.cfg.seconds or (self.voiced < 2 and self.count >= 63)
+        if ended:
             self.recording = False
             return np.concatenate(self.frames)
 
@@ -65,6 +98,9 @@ class Listener(threading.Thread):
         self.cfg, self.emit, self.submit, self.busy = cfg, emit, submit, busy
         self.stop_event = threading.Event()
         self.trigger = threading.Event()
+        self.test = threading.Event()
+        self.raw = False
+        self.meter = None
         self.abort = threading.Event()
         self.active_mic = None
         self.bound_mic_id = None
@@ -82,6 +118,11 @@ class Listener(threading.Thread):
     def interrupt(self):
         self.abort.set()
         self.trigger.clear()
+        self.test.clear()
+        self.calibration.clear()
+
+    def manual(self):
+        return self.trigger.is_set() or self.test.is_set()
 
     def run(self):
         import pythoncom
@@ -95,11 +136,11 @@ class Listener(threading.Thread):
     def listen(self):
         retry_at = 0.0
         while not self.stop_event.is_set():
-            if self.cfg.muted or (not self.cfg.wake and not self.trigger.is_set()):
+            if self.cfg.muted or (not self.cfg.wake and not self.manual()):
                 self.stop_event.wait(0.08)
                 continue
             try:
-                if self.cfg.wake and self.detector is None:
+                if self.cfg.wake and self.detector is None and not self.manual():
                     if time.monotonic() >= retry_at:
                         try:
                             self.detector = Wake(self.cfg)
@@ -109,7 +150,7 @@ class Listener(threading.Thread):
                                 "mic_error",
                                 "Détection indisponible. Nouvel essai automatique. Ctrl + Alt + Espace reste disponible.",
                             )
-                    if not self.detector and not self.trigger.is_set():
+                    if not self.detector and not self.manual():
                         self.stop_event.wait(0.1)
                         continue
                 if not self.stop_event.is_set():
@@ -119,12 +160,13 @@ class Listener(threading.Thread):
                     return
                 LOG.warning("Flux micro interrompu (%s), nouvel essai", type(exc).__name__)
                 self.trigger.clear()
+                self.test.clear()
                 self.recording = False
                 self.emit(
                     "mic_error",
                     str(exc)
                     if isinstance(exc, Failure)
-                    else "Micro interrompu. En attente du même appareil. Vérifiez Réglages → Audio.",
+                    else f"Capture interrompue ({type(exc).__name__}). En attente du même micro.",
                 )
                 self.stop_event.wait(5)
 
@@ -136,22 +178,23 @@ class Listener(threading.Thread):
         if self.cfg.muted or self.stop_event.is_set():
             return
         try:
-            with wasapi.stream(device.id, 16000, wasapi.IAudioCaptureClient, self.stop_event) as (
-                _,
-                service,
-            ):
+            with wasapi.microphone(device, self.stop_event, self.cfg.raw_mic) as (service, raw):
                 self.active_mic = device
-                self.process(wasapi.frames(service, self.stop_event, FRAME))
+                self.raw = raw
+                if self.cfg.raw_mic and device.integrated and not raw:
+                    self.emit("capture_info", "Mode brut indisponible, mode standard sur le même micro.")
+                self.process(wasapi.frames(service, self.stop_event, FRAME, raw=raw))
         finally:
+            self.meter = None
             self.active_mic = None
             self.recording = False
 
     def process(self, frames):
         c = self.cfg
-        rec = Recorder(c)
+        rec = Recorder(c, self.raw)
         d = self.detector if c.wake else None
         until = peak = acoustic = 0
-        if d:
+        if d and not self.manual():
             d.reset()
         ready = False
         cooldown = 0
@@ -159,7 +202,7 @@ class Listener(threading.Thread):
         for x in frames:
             if self.stop_event.is_set() or c.muted:
                 return
-            if not c.wake and not rec.recording and not self.trigger.is_set():
+            if not c.wake and not rec.recording and not self.manual():
                 return
             now = time.monotonic()
             if not ready and d:
@@ -180,27 +223,36 @@ class Listener(threading.Thread):
                 continue
             if self.abort.is_set():
                 self.abort.clear()
-                rec = Recorder(c)
+                rec = Recorder(c, self.raw)
                 self.recording = False
                 active = 0
-                if not d:
+                if not d and not self.manual():
                     return
-                d.reset()
+                until = 0
+                if d and not self.manual():
+                    d.reset()
                 cooldown = now + c.cooldown
+            if self.manual() and not rec.recording:
+                test = self.test.is_set()
+                self.test.clear()
+                self.trigger.clear()
+                if until or self.calibration.is_set():
+                    self.calibration.clear()
+                    self.emit("calibration", (peak, acoustic, True))
+                    until = 0
+                rec.begin(False, test=test)
+                self.recording = True
+                self.emit("state", "listening")
             if self.calibration.is_set() and d and not rec.recording:
                 self.calibration.clear()
                 until = time.monotonic() + 8
                 peak = acoustic = 0
                 d.reset()
-            if self.trigger.is_set() and not rec.recording and not until:
-                self.trigger.clear()
-                rec.ring.clear()
-                rec.begin(False)
-                self.recording = True
-                self.emit("state", "listening")
             if not rec.recording and now < cooldown:
                 continue
             if until:
+                rec.feed(x)
+                self.meter = (rec.peak, rec.rms, rec.threshold, 0)
                 d.feed((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
                 peak = max(peak, d.last)
                 done = time.monotonic() >= until
@@ -208,29 +260,40 @@ class Listener(threading.Thread):
                 self.emit("calibration", (peak, acoustic, done))
                 if done:
                     until = 0
-                    rec = Recorder(c)
+                    rec = Recorder(c, self.raw)
                     d.reset()
                     cooldown = time.monotonic() + 0.5
                 continue
-            if rec.recording:
-                # Only a normalized level leaves the audio worker.
-                self.emit("level", min(1.0, float(np.sqrt(np.mean(x * x))) * 15))
             audio = rec.feed(x)
+            self.meter = (rec.peak, rec.rms, rec.threshold, rec.count * 0.08)
+            if rec.recording:
+                self.emit("level", min(1.0, rec.rms / 1800))
             if audio is not None:
                 self.recording = False
                 if not c.muted and not self.stop_event.is_set():
-                    self.submit(audio, rec.woken)
+                    if rec.test:
+                        self.emit("probe", audio)
+                    else:
+                        self.submit(audio, rec.woken)
                     cooldown = now + c.cooldown
                 if not d:
                     return
-                rec = Recorder(c)
-                if d:
-                    d.reset()
+                rec = Recorder(c, self.raw)
+                d.reset()
                 continue
             if rec.recording or not d:
                 continue
             # Skip decoding long periods of silence but retain the end of an utterance.
-            if float(np.max(np.abs(x))) * 32768 > max(c.noise, rec.noise * 3):
+            audible = (
+                rec.rms >= max(c.noise, rec.noise * 1.5)
+                if self.raw
+                else rec.peak > max(c.noise, rec.noise * 3)
+            )
+            if audible:
+                if self.raw and not active:
+                    # Restore attack consonants after skipping quiet frames.
+                    for previous in list(rec.ring)[-4:-1]:
+                        d.feed((np.clip(previous, -1, 1) * 32767).astype("<i2").tobytes())
                 active = 18
             if not active:
                 continue
