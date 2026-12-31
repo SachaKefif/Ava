@@ -58,13 +58,26 @@ def test_routine(tmp_path):
         ),
         a.reg,
     )
+    stub(a, ("routine", {"nom": "mode test"}))
     assert a.ask("mode test") == "7\n24"
+    assert a.provider.chat.called
     with pytest.raises(Failure):
         a.store.save_routine("danger", '[{"name":"cmd"}]', a.reg)
     with pytest.raises(Failure):
         a.store.save_routine("danger", '[{"name":"capture"}]', a.reg)
     a.store.remove_routine("mode test")
     assert not a.store.routines()
+
+
+def test_previous_routine_identifier(tmp_path):
+    a = build(Settings(), Store(tmp_path))
+    raw = '[{"name":"spotify","arguments":{"recherche":"sonates"}}]'
+    a.store.save_routine("piano", raw, a.reg)
+    (step,) = a.store.routine_steps("piano")
+    assert step.name == "recherche_catalogue_musical"
+    assert a.reg.validate(step) == {"recherche": "sonates"}
+    with pytest.raises(Failure):
+        a.store.routine_steps("piano", expected="[]")
 
 
 def test_secret(tmp_path):

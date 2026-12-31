@@ -1,4 +1,4 @@
-"""Bounded UI Automation capabilities for one request. No global input or free text."""
+"""Bounded UI Automation capabilities for one request. No global input or unrestricted keys."""
 
 import os
 import re
@@ -24,6 +24,7 @@ BLOCK = re.compile(
 PATTERNS = {"activer": "Invoke", "basculer": "Toggle", "selectionner": "SelectionItem"}
 ROLES = {
     50003: "liste déroulante",
+    50004: "champ",
     50020: "texte",
     50015: "curseur",
     50008: "liste",
@@ -129,7 +130,7 @@ def controls(u, api, identity_tuple, check):
         label = " ".join((element.CurrentName or "").split())
         if not label or len(label) > 72 or sensitive(label) or BLOCK.search(normal(label)):
             continue
-        patterns = {k: pattern(u, element, k) for k in PATTERNS}
+        patterns = {k: pattern(u, element, k) if role != "champ" else None for k in PATTERNS}
         actions = [k for k, v in patterns.items() if v]
         state = ""
         expand = (
@@ -152,6 +153,8 @@ def controls(u, api, identity_tuple, check):
         native = element.CurrentNativeWindowHandle
         if native and win32gui.IsChild(hwnd, native):
             cls = win32gui.GetClassName(native).casefold()
+            if role == "champ" and (cls == "edit" or cls.startswith(("windowsforms10.edit.", "richedit"))):
+                actions.extend(["tout_selectionner", "debut_texte", "fin_texte"])
             if "button" in cls and actions and role in ("bouton", "case", "option"):
                 actions.append("cliquer")
             if (
@@ -321,6 +324,9 @@ def install(reg):
             "bas",
             "developper",
             "replier",
+            "tout_selectionner",
+            "debut_texte",
+            "fin_texte",
         ],
     ):
         """Une action proposée par le contrôle observé. basculer inverse une case, activer invoque un bouton. Clic ou flèche seulement si proposés. Retourne le nouvel état. Confirmation requise."""
@@ -337,6 +343,17 @@ def install(reg):
                     raise Failure("Contrôle modifié, inspectez à nouveau.")
                 reg.checkpoint()
                 scope.setdefault("used", set()).add(reference)
+                if t.role == "champ":
+                    from .editing import selection
+
+                    return selection(
+                        t,
+                        {
+                            "tout_selectionner": "Ctrl+A",
+                            "debut_texte": "Ctrl+Début",
+                            "fin_texte": "Ctrl+Fin",
+                        }[action],
+                    )
                 dispatch(u, element, t, action)
                 break
             else:

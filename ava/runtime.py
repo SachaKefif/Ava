@@ -3,12 +3,12 @@ from .agent import Agent
 from .permissions import Policy
 from .provider import Ollama
 from .registry import Registry
-from .tools import accessibility, browser, files, media, utilities, windows
+from .tools import accessibility, browser, editing, files, media, utilities, windows
 
 
 def build(cfg, store, confirm=lambda *_: False, emit=lambda *_: None, vision=None, *, confirm_local=False):
     registry = Registry(Policy(cfg, confirm, confirm_local=confirm_local))
-    for module in (windows, media, files, utilities, accessibility, browser, store, integrations):
+    for module in (windows, media, files, utilities, accessibility, browser, editing, store, integrations):
         module.install(registry)
     if vision is not None:
         from .perception import install_vision

@@ -784,7 +784,7 @@ class Preferences(QDialog):
     def run(self):
         if confirm(self, "Test réel", "Enregistrer puis exécuter ces actions ?") and self.save():
             self.accept()
-            self.c.submit(self.old)
+            self.c.start_job(self.old, steps=self.store.routine_steps(self.old))
 
     def remove(self):
         if self.old and confirm(self, "Supprimer ?", self.old):

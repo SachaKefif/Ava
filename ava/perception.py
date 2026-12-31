@@ -47,6 +47,12 @@ def install_vision(reg, vision: Vision):
 def affordances(scope, allowed):
     """Offer concrete operations, never arbitrary coordinates or generated text input."""
     options = {}
+    if "controls" not in scope:
+        options["saisir"] = ("Édition, écriture de texte et sélection dans les champs d’une fenêtre", {})
+        options["applications"] = (
+            "Gérer directement une application ou sa fenêtre, y compris lancement, fermeture et taille",
+            {},
+        )
     if "inspecter_interface" in allowed and "controls" not in scope:
         options["inspecter_interface"] = ("Lire une fenêtre par nom, cible = titre ou application", {})
     if "observer_bureau" in allowed and not scope.get("desktop") and "controls" not in scope:
@@ -58,6 +64,12 @@ def affordances(scope, allowed):
         rows.append(row)
         if "agir_controle" not in allowed or ref in scope.get("used", set()):
             continue
+        if t.role == "champ":
+            options["saisir"] = (
+                "Écrire ou remplacer du texte dans un champ à l’aide des outils d’édition",
+                {},
+            )
+            row.setdefault("choix", []).append("saisir")
         for action in t.actions:
             if action == "cliquer" and len(t.actions) > 1:
                 continue
@@ -129,6 +141,12 @@ def ui_message(provider, objective, scope, allowed):
         choice = provider.choose_ui(objective, payload, list(options))
     key = choice["operation"]
     target = choice.get("cible", "")
+    if key == "applications":
+        return {
+            "tool_calls": [dict(function=dict(name="decouvrir", arguments={"famille": "applications"}))]
+        }
+    if key == "saisir":
+        return {"tool_calls": [dict(function=dict(name="decouvrir", arguments={"famille": "edition"}))]}
     if key == "outils":
         return None
     if key == "terminer":

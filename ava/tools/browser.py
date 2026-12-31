@@ -146,7 +146,75 @@ def links(u, api, doc, check, text):
             yield (name, url, rid), el
 
 
+def create_tab(reg, navigateur):
+    """Use only the browser chrome outside documents, never a button supplied by the site."""
+    scope = reg.local.scope
+    candidates = available(reg)
+    if navigateur:
+        matches = [h for h, exe in candidates if normal(exe) == normal(navigateur).removesuffix(".exe")]
+        if not matches:
+            target = windows.find_window(navigateur)
+            matches = [h for h, _ in candidates if h == target]
+        if len(matches) != 1:
+            raise Failure("Précisez le navigateur et laissez sa fenêtre visible.")
+        h = matches[0]
+    else:
+        h = page_window(reg, scope)
+    pid = apps.window_pid(h)
+    with automation() as (u, api):
+
+        def read_tabs():
+            return tabs(reg, u, api, reg.checkpoint, h)
+
+        before = {r["cle"] for r, _ in read_tabs()}
+        root = api.ElementFromHandle(h)
+        # French accessibility label and standard browser accelerator, not utterances.
+        buttons = [
+            node
+            for kind, node in walk(api, root, {DOCUMENT, TAB}, reg.checkpoint)
+            if kind == BUTTON
+            and node.CurrentProcessId == pid
+            and node.CurrentIsEnabled
+            and not node.CurrentIsOffscreen
+            and (
+                normal(node.CurrentName or "") == "nouvel onglet"
+                or normal(node.CurrentAcceleratorKey or "") == "ctrl+t"
+            )
+        ]
+        if len(buttons) != 1 or not (invoke := pattern(u, buttons[0], "activer")):
+            raise Failure("Commande de création d’onglet inaccessible dans ce navigateur.")
+        if apps.window_pid(h) != pid or not reg.policy.visible(h):
+            raise PermissionError("La fenêtre a changé.")
+        reg.checkpoint()
+        try:
+            invoke.Invoke()
+        except COMError:
+            # UIA can lose its handle during a successful tab strip rebuild.
+            pass
+
+        def verified():
+            try:
+                rows = read_tabs()
+                return len(rows) == len(before) + 1 and any(
+                    r["cle"] not in before and r["actif"] for r, _ in rows
+                )
+            except (OSError, COMError):
+                return False
+
+        if not wait_for(verified, reg.checkpoint, 3):
+            raise Unverified("Je ne peux pas confirmer la création de l’onglet.")
+        scope["browser"] = h
+        scope.pop("links", None)
+        apps.show_existing(h, "Navigateur")
+        return "Nouvel onglet ouvert."
+
+
 def install(reg):
+    @reg.tool()
+    def creer_onglet(navigateur: str | None = None):
+        """Créer et sélectionner un nouvel onglet vide. Omettre navigateur sauf si nommé. Aucun titre ni adresse requis."""
+        return create_tab(reg, navigateur)
+
     @reg.tool(private=True)
     def onglets():
         """Lister les titres et l’onglet sélectionné de chaque navigateur visible."""
@@ -187,8 +255,7 @@ def install(reg):
                 close = [
                     el
                     for kind, el in walk(api, node, {DOCUMENT, TAB}, reg.checkpoint, 15)
-                    if kind == BUTTON
-                    and normal(el.CurrentName or "") in ("fermer", "fermer l'onglet", "close", "close tab")
+                    if kind == BUTTON and normal(el.CurrentName or "") in ("fermer", "fermer l'onglet")
                 ]
                 if len(close) != 1 or not (invoke := pattern(u, close[0], "activer")):
                     raise Failure("Fermeture d’onglet indisponible.")

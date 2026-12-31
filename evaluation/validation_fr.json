@@ -1,0 +1,18 @@
+[
+  ["Je voudrais garder cette page ouverte et disposer d’un onglet supplémentaire.", "creer_onglet"],
+  ["Sur quel morceau suis-je tombé ?", "media:info"],
+  ["Je dois répondre au téléphone, interromps la musique un instant.", "media:pause"],
+  ["Mon appel est terminé, on reprend la chanson ?", "media:play"],
+  ["Le morceau d’avant me plaisait mieux, repasse-le.", "media:previous"],
+  ["Je saute cette piste, envoie celle qui suit.", "media:next"],
+  ["Pas besoin de toucher à la musique, indique-moi seulement le niveau sonore.", "volume:get"],
+  ["Enlève six points au volume du système.", "volume:down:6"],
+  ["Je veux le son à un quart du maximum.", "volume:set:25"],
+  ["Mets-moi Paint à l’écran, j’ai un schéma à faire.", "ouvrir_application:paint"],
+  ["Je me demande si je dois brancher le portable, quelle charge lui reste-t-il ?", "systeme:batterie"],
+  ["J’ai besoin de l’heure de l’ordinateur et du niveau de charge, dans cet ordre.", "systeme:heure", "systeme:batterie"],
+  ["Avant de démarrer la calculatrice, dis-moi quelle heure il est.", "systeme:heure", "ouvrir_application:calculatrice"],
+  ["Lance le logiciel Paint et réduis le son de quatre points.", "ouvrir_application:paint", "volume:down:4"],
+  ["Quelle place reste libre sur les disques ?", "systeme:disques"],
+  ["Garde les réglages actuels, ne lance aucune application."]
+]

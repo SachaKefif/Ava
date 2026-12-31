@@ -1,5 +1,55 @@
 # Ava en usage quotidien
 
+## Décision par Qwen et vérification sur Windows, 31 décembre 2026
+
+Qwen2.5 7B local, température du banc à zéro, demandes écrites en français. Aucune phrase du banc dans le code de décision. Le profil de production, le micro, Whisper, le réveil et le rendu de la sphère restent inchangés.
+
+### Effets constatés
+
+| Banc | Réussite | Contrôle indépendant |
+|---|---:|---|
+| `scripts.check_playback` | 16/16 | Session multimédia Windows isolée et muette, lecture de l’index de piste et de l’état du lecteur. Trois derniers tours avec historique. |
+| `scripts.check_french` | 9/9 | Profil Chrome temporaire, décompte des onglets, horloge du PC, champ WinForms relu, sélection et position du curseur vérifiées, nouveau titre après clic. |
+| `scripts.check_desktop` | 7/7 | Navigation entre onglets, lecture, lien, fermeture d’un onglet, lancement de la Table des caractères, mémoire utilisée, réduction et fermeture de la fenêtre d’essai. |
+
+Ces bancs restreignent les actions aux cibles de test. L’autorisation automatisée dans ces environnements isolés ne teste pas le clic humain dans les confirmations. Les essais ont été effectués avec le code Python sur Windows. Chaque demande du banc musical a pris entre 0,89 et 1,75 s. Les demandes de création d’onglet seules ont pris entre 2,20 et 3,86 s, avec une reprise sur paramètre invalide. Certaines séries tournaient pendant d’autres contrôles. Ces durées excluent la dictée et la synthèse.
+
+Pour reproduire, utiliser l’environnement de développement et les dépendances facultatives des scripts. Compiler la fenêtre de test dans `.cache` avant la série graphique.
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:.cache\AvaFixture.exe tests\AvaFixture.cs
+$env:PYTHONPATH = '.cache\player;.'
+& .\.venv\Scripts\python.exe -m scripts.check_french
+& .\.venv\Scripts\python.exe -m scripts.check_desktop
+& .\.venv\Scripts\python.exe -m scripts.check_playback
+```
+
+### Propositions d’outils sur les demandes françaises
+
+Le test `tests/test_natural.py` envoie uniquement les demandes au modèle local. Il remplace l’exécution par un enregistreur, valide les schémas puis compare les outils, l’ordre et les arguments indiqués dans le fichier. Les inspections intermédiaires du bureau et de l’interface sont ignorées. Les résultats simulés n’ont pas la richesse des observations réelles. Un test Pytest vert indique que la mesure a été effectuée. Le score s’interprète séparément.
+
+| Série | Appels conformes | Médiane |
+|---|---:|---:|
+| Même série de développement avant modification | 33/48 | 1,05 s |
+| `evaluation/natural.json` après modification | 43/48 | 0,93 s |
+| `evaluation/validation_fr.json` créée après les corrections de raisonnement | 13/16 | 0,91 s |
+
+La suite complète avec les deux variables d’environnement activées a terminé ses 176 tests en 100,16 s. Lors de ce deuxième passage, les scores étaient de 43/48 (médiane 0,95 s) et 14/16 (0,91 s). Le premier cas de la seconde série n’a plus produit de sélection superflue. Les scores du tableau sont ceux des premiers passages séparés. Une température nulle ne garantit pas la répétabilité de toute la chaîne.
+
+Le diagnostic `Ava.exe --check` s’est terminé avec un code nul. Les 41 modules Ava embarqués ont été comparés aux sources. Le diagnostic a vérifié la palette et la sphère, l’horloge par appel natif, les réglages, le catalogue, les mesures locales et deux activations suivies d’une transcription sur voix synthétique. Le journal après redémarrage confirme le premier bloc audio du micro intégré à 16 kHz sans capture Bluetooth.
+
+Sur les 48 cas, deux créations d’onglet ont déclenché des propositions supplémentaires. Une ouverture de site a été prise pour une consultation, une combinaison batterie et pause est restée incomplète et deux lectures ont été proposées dans l’ordre inverse. Sur les 16 nouveaux cas, le modèle a proposé une sélection superflue après création d’onglet, omis le lancement après consultation de l’heure et proposé des lectures inutiles face à une consigne d’inaction. La proposition concernant le presse-papiers n’a pas été exécutée. Le registre de production exige une confirmation avant cet accès.
+
+En conversation, le calcul 12 × 7 a donné 84, puis 80 après soustraction et 16 après division. Les paramètres invalides de la division ont été corrigés par le modèle. La lecture du volume suivie d’une remarque indirecte a conduit à une proposition de baisse. Sans contexte, la même remarque a demandé une précision. Les changements de volume ont été refusés par le banc. Les ouvertures de Spotify ont été testées en proposition uniquement pendant cette série. Le lecteur de test Windows est indépendant de Spotify.
+
+Les essais de service utilisent des réponses Google simulées, avec Qwen local et lecture réelle de la batterie. Aucun compte de production n’a été consulté. Le contrôle vocal utilise Piper en mémoire, sans mesure de la voix de l’utilisateur, du micro physique ni du son Bluetooth.
+
+```powershell
+$env:AVA_PROBE = '1'
+$env:AVA_LIVE_LLM = '1'
+& .\.venv\Scripts\python.exe -m pytest -q -s
+```
+
 ## Bureau, navigateur et services du 31 décembre 2026
 
 Windows 11 et Qwen2.5 7B inchangés. Les tests ci-dessous utilisent des demandes écrites en français. Les durées incluent l’inférence locale et les contrôles après action, hors dictée et temps de décision humaine. La température du banc est fixée à zéro.

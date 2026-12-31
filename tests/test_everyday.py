@@ -16,6 +16,7 @@ from ava.tools import accessibility, media, windows
         "volume",
         "luminosite",
         "media",
+        "creer_onglet",
         "ouvrir_application",
         "fenetre",
         "rappel",

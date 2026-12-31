@@ -13,7 +13,7 @@ class Conversation:
         facts = self.store.facts()[:6] if self.store else []
         return json.dumps(
             {
-                "historique": list(self.turns)[-2:],
+                "historique": list(self.turns)[-3:],
                 "memoire": [x[:110] for _, x in facts if not sensitive(x)],
             },
             ensure_ascii=False,
@@ -23,6 +23,8 @@ class Conversation:
         if any(
             r.name
             in {
+                "saisir",
+                "raccourci",
                 "page_web",
                 "suivre_lien",
                 "onglets",
@@ -42,6 +44,7 @@ class Conversation:
             (
                 r.name,
                 r.code,
+                r.context if r.ok and not sensitive(str(r.context)) else None,
                 (
                     r.text[:90]
                     if (not r.private or r.name == "agir_controle") and not sensitive(r.text)

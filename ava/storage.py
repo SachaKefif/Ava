@@ -75,11 +75,24 @@ class Store:
     def routines(self):
         return dict(self.query("SELECT name,steps FROM routines ORDER BY name"))
 
-    def match(self, text):
-        name = normal(text)
+    @staticmethod
+    def routine_call(item):
+        step = Call.model_validate(item)
+        # Compatibilité des routines enregistrées avec le précédent identifiant technique.
+        if step.name == "spotify":
+            step.name = "recherche_catalogue_musical"
+        return step
+
+    def routine_steps(self, name, *, expected=None):
         rows = self.query("SELECT steps FROM routines WHERE name=?", (name,))
-        if rows:
-            return [Call.model_validate(x) for x in json.loads(rows[0][0])]
+        if not rows:
+            raise Failure("Routine introuvable.")
+        if expected is not None and rows[0][0] != expected:
+            raise Failure("Routine modifiée.")
+        steps = [self.routine_call(x) for x in json.loads(rows[0][0])]
+        if not 1 <= len(steps) <= 12:
+            raise Failure("Routine invalide.")
+        return steps
 
     def save_routine(self, name, raw, reg, old=None):
         name = normal(name)
@@ -89,7 +102,7 @@ class Store:
         if sensitive(raw) or sensitive(name):
             raise Failure("Données sensibles refusées.")
         for item in data:
-            step = Call.model_validate(item)
+            step = self.routine_call(item)
             reg.validate(step)
             if step.name in {"capture", "presse_papiers", "memoriser", "oublier"}:
                 raise Failure("Cet outil nécessite une demande directe.")

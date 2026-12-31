@@ -29,9 +29,26 @@ CATALOG = dict(
             "fenêtre visible non protégée",
             "UI Automation, 20 éléments par vue, références locales temporaires",
             [
-                ("observer_bureau", "fenêtres visibles, nom de la fenêtre active", "lecture privée"),
+                (
+                    "observer_bureau",
+                    "observation du bureau et de la fenêtre active sans la modifier",
+                    "lecture privée",
+                ),
                 ("inspecter_interface", "boutons et états internes à une fenêtre", "lecture privée"),
                 ("agir_controle", "interaction par référence puis relecture", "interaction"),
+            ],
+        ),
+        *group(
+            "edition",
+            "champ de texte accessible, fenêtre visible",
+            "aucune validation ou touche globale",
+            [
+                ("saisir", "écriture de texte dans un champ d’application", "interaction"),
+                (
+                    "raccourci",
+                    "sélection de tout le texte ou position du curseur dans le champ d’une fenêtre",
+                    "local",
+                ),
             ],
         ),
         *group(
@@ -40,7 +57,11 @@ CATALOG = dict(
             "pas de ligne de commande",
             [
                 ("applications", "inventaire ouvert ou installé", "lecture"),
-                ("ouvrir_application", "lancer un programme ou un jeu installé", "local"),
+                (
+                    "ouvrir_application",
+                    "ouvrir un logiciel ou un jeu installé et afficher sa fenêtre",
+                    "local",
+                ),
                 (
                     "fenetre",
                     "fenêtres Windows : activer, réduire, minimiser ou agrandir une fenêtre",
@@ -54,7 +75,11 @@ CATALOG = dict(
             "matériel disponible",
             "prise en charge par le pilote",
             [
-                ("systeme", "date, heure, batterie, mémoire RAM, CPU, GPU et disques", "lecture"),
+                (
+                    "systeme",
+                    "consultation de l’heure et de la date actuelles, batterie, mémoire RAM, CPU, GPU et disques",
+                    "lecture",
+                ),
                 ("alimentation", "alimentation ou verrouillage", "sensible"),
                 ("capture", "image de l’écran sur disque", "sensible"),
                 ("presse_papiers", "lecture ou copie de texte", "sensible"),
@@ -67,10 +92,14 @@ CATALOG = dict(
             [
                 (
                     "media",
-                    "lecture musicale dans tout lecteur (dont Spotify), retour au titre précédent, changement de piste, pause, reprise et identification du morceau",
+                    "musique en cours : piste suivante ou précédente, pause, reprise, titre et artiste. Lecteur actif par défaut",
                     "local",
                 ),
-                ("volume", "volume sonore en pourcentage ou sourdine", "local"),
+                (
+                    "volume",
+                    "niveau sonore du PC, réglage, activation et désactivation de la sourdine",
+                    "local",
+                ),
                 ("luminosite", "luminosité écran", "local"),
             ],
         ),
@@ -83,7 +112,7 @@ CATALOG = dict(
                 ("deplacer", "déplacement ou renommage", "sensible"),
                 ("lister", "contenu du dossier", "lecture privée"),
                 ("chercher_fichiers", "recherche de fichiers", "lecture privée"),
-                ("ouvrir_fichier", "ouverture par Windows", "sensible"),
+                ("ouvrir_fichier", "ouverture d’un fichier local par Windows", "sensible"),
             ],
         ),
         *group(
@@ -91,10 +120,11 @@ CATALOG = dict(
             "fenêtre de navigateur visible",
             "contrôles accessibles uniquement",
             [
+                ("creer_onglet", "création d’un nouvel onglet vierge dans le navigateur", "local"),
                 ("onglets", "liste des onglets ouverts", "lecture privée"),
                 ("onglet", "sélection ou fermeture d’un onglet par titre", "sensible"),
                 ("page_web", "lecture de la page web active et de ses liens", "lecture privée"),
-                ("suivre_lien", "navigation par un lien de la page", "externe"),
+                ("suivre_lien", "suivre un lien déjà observé par page_web dans cette demande", "externe"),
             ],
         ),
         *group(
@@ -104,7 +134,11 @@ CATALOG = dict(
             [
                 ("web", "ouverture URL ou favori", "externe"),
                 ("recherche_web", "recherche web", "externe"),
-                ("spotify", "recherche musicale par titre ou artiste, sans contrôle de lecture", "externe"),
+                (
+                    "recherche_catalogue_musical",
+                    "recherche dans le catalogue musical en ligne, uniquement avec requête explicite",
+                    "externe",
+                ),
             ],
         ),
         *group(
@@ -115,7 +149,7 @@ CATALOG = dict(
                 ("memoriser", "mémorisation", "sensible"),
                 ("souvenirs", "lecture des souvenirs", "lecture privée"),
                 ("oublier", "suppression de souvenir", "sensible"),
-                ("rappel", "programmation d’un minuteur, rappel ou alarme", "local"),
+                ("rappel", "création d’une notification future uniquement avec échéance", "local"),
                 ("rappels", "liste des rappels", "lecture privée"),
                 ("annuler_rappel", "retrait de rappel", "sensible"),
             ],

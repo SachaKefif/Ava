@@ -31,13 +31,15 @@ Voir [le moteur de rendu et ses vérifications](PRESENCE.md).
 
 ## Agent Windows
 
-Toute demande libre passe par le modèle local. Les seuls raccourcis sans inférence sont les routines configurées par leur nom exact. Ollama doit être disponible, même pour l’heure. Les modèles doivent accepter les outils natifs et les réponses JSON contraintes. Ava choisit les capacités natives en priorité. Pour une opération simple, le résultat de l’outil suffit. L’inspection graphique reste disponible quand une fonction native ne couvre pas l’objectif. Répondez à une demande de précision au clavier ou dites de nouveau « OK Ava ». Le contexte de précision reste disponible deux minutes.
+Toute demande libre en français passe par Qwen, y compris les demandes qui font référence à une routine enregistrée. Seul le bouton **Tester** lance directement les étapes que vous venez de valider dans l’éditeur de routines. Ollama doit être disponible, même pour l’heure. Les modèles doivent accepter les outils natifs et les réponses JSON contraintes. Ava choisit les capacités natives en priorité. Pour une opération simple, le résultat de l’outil suffit. L’inspection graphique reste disponible quand une fonction native ne couvre pas l’objectif. Répondez à une demande de précision au clavier ou dites de nouveau « OK Ava ». Le contexte de précision reste disponible deux minutes.
 
 Dans **Réglages → Diagnostic**, suivez les appels proposés, les arguments validés, les observations et les tentatives de correction. Une étape peut échouer même si les autres ont réussi. L’agent s’arrête en cas de refus, de délai dépassé ou de répétition sans progrès. Les effets déjà transmis à Windows restent possibles après annulation.
 
 Pour une interaction graphique, laissez la fenêtre visible. Ava demande l’autorisation d’inspecter ses contrôles accessibles, puis une seconde autorisation décrivant le contrôle et l’action. Vérifiez le nom du processus, la fenêtre et le libellé. Selon le contrôle, Ava peut invoquer, basculer, sélectionner, déplier ou replier un menu ou une liste, cliquer au centre ou envoyer une flèche ciblée. Les titres et libellés proviennent des applications et peuvent être trompeurs. Refusez en cas de doute. Aucun accès libre au clavier, aux coordonnées, au shell ou au code.
 
-Voir [le protocole de généralisation et les résultats](evaluation/README.md).
+Ava peut aussi écrire dans un champ Windows accessible après confirmation du champ et du texte. Par défaut, elle ajoute du texte à la fin. Le remplacement nécessite une demande et une confirmation. Les champs masqués, les fenêtres protégées et les navigateurs sont exclus de la saisie. Dans un champ de texte Win32 compatible, Ava peut sélectionner tout le texte ou placer le curseur au début ou à la fin. Elle vérifie la sélection sans envoyer de touches globales ni lire le presse-papiers.
+
+Voir [le bilan des essais sur Windows](VALIDATION.md) et [le protocole de généralisation](evaluation/README.md).
 
 ## Musique, applications et jeux
 
@@ -49,6 +51,7 @@ Les applications et les jeux sont cherchés dans le catalogue Windows. Ava utili
 
 Demandez par exemple « Bascule sur l’onglet Documentation puis lis le texte de la page » ou « Suis le lien Tarifs de la page active ». Ava utilise l’accessibilité Windows dans les fenêtres de navigateur déjà ouvertes. La commande d’ouverture d’une adresse ou d’une recherche utilise le navigateur par défaut. Windows confirme uniquement la transmission de cette commande.
 
+- Pour créer un onglet vide, laissez le navigateur souhaité au premier plan ou indiquez son nom si une seule fenêtre correspond. Ava utilise le bouton natif de la barre d’onglets. Elle vérifie que le nombre d’onglets a augmenté et que le nouvel onglet est actif. Cette opération ordinaire ne demande pas de confirmation.
 - Laissez la fenêtre visible et non réduite. Donnez un titre unique, même partiel. Si plusieurs fenêtres sont ouvertes, sélectionnez d’abord un onglet. La sélection est vérifiée dans la barre des onglets. Windows peut conserver une autre fenêtre au premier plan.
 - Ava demande confirmation pour lire des titres ou du contenu privé, fermer un onglet ou activer un lien. Le texte est limité à 12 fragments visibles et 16 liens. Un lien doit être unique, encore présent dans la même page et pointer vers une adresse HTTP ou HTTPS. Après activation, Ava compare la destination observée à l’adresse annoncée. Redirections et ouvertures dans un autre onglet peuvent rester non confirmées.
 - La lecture dépend des informations exposées par le navigateur. Si la page est inaccessible, remettez-la au premier plan et attendez la fin du chargement. Les pages internes, champs de saisie, cadres imbriqués et formulaires complexes ne sont pas pris en charge par cet outil. Aucun port de débogage, accès aux cookies, profil supplémentaire ou extension requis.

@@ -74,6 +74,7 @@ async def main():
                     print(v, flush=True)
 
             agent = build(Settings(temperature=0), Store(Path(temp)), confirm, trace, confirm_local=True)
+            scores = []
             for request, expected, index, mode in [
                 ("Passe à la musique suivante.", "next", 1, "PLAYING"),
                 ("Reviens au titre précédent.", "previous", 0, "PLAYING"),
@@ -85,15 +86,23 @@ async def main():
                 ("Retourne à la chanson d’avant.", "previous", 0, "PLAYING"),
                 ("Tu peux suspendre le morceau en cours ?", "pause", 0, "PAUSED"),
                 ("Remets la musique, s’il te plaît.", "play", 0, "PLAYING"),
+                ("Musique suivante.", "next", 1, "PLAYING"),
+                ("Passe au morceau d’après.", "next", 2, "PLAYING"),
+                ("Retourne au morceau précédent.", "previous", 1, "PLAYING"),
+                ("Mets la suivante.", "next", 2, "PLAYING"),
+                ("Reviens en arrière d’une chanson.", "previous", 1, "PLAYING"),
+                ("Encore une fois dans le même sens.", "previous", 0, "PLAYING"),
             ]:
                 actions.clear()
-                agent.history.clear()
-                agent.pending = None
+                if len(scores) < 13:
+                    agent.history.clear()
+                    agent.pending = None
                 t = time.monotonic()
                 await asyncio.to_thread(agent.ask, request)
                 observed = (playlist.current_item_index, session.get_playback_info().playback_status.name)
                 ok = observed == (index, mode) and "media" in actions
                 print(request, actions, observed, ok, round(time.monotonic() - t, 2), flush=True)
+                scores.append(ok)
                 if not ok:
                     result = await asyncio.to_thread(
                         agent.reg.execute,
@@ -108,6 +117,8 @@ async def main():
                         session.get_playback_info().playback_status.name,
                         flush=True,
                     )
+            print(sum(scores), "/", len(scores))
+            assert all(scores)
     finally:
         p.pause()
         p.close()

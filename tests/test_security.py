@@ -30,10 +30,10 @@ def test_permissions():
     p = Policy(Settings(), lambda *_: False)
     for name in p.protected:
         with pytest.raises(PermissionError):
-            p.authorize(name, {}, "capture clipboard oublie")
+            p.authorize(name, {}, "capture le presse-papiers")
     p.confirm = lambda *_: True
     for name in p.protected:
         with pytest.raises(PermissionError):
             p.authorize(name, {}, "")
     assert sensitive("mon mot de passe est xyz")
-    assert sensitive("remember my API key")
+    assert sensitive("retiens ma clé API")

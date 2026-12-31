@@ -267,7 +267,16 @@ class Controller(QObject):
         return self.start_job(text)
 
     def start_job(
-        self, text, samples=None, woken=False, announcement="", output=None, *, test=False, replay=None
+        self,
+        text,
+        samples=None,
+        woken=False,
+        announcement="",
+        output=None,
+        *,
+        test=False,
+        replay=None,
+        steps=None,
     ):
         if self.busy.is_set() or self.closing:
             return False
@@ -332,7 +341,7 @@ class Controller(QObject):
                     return
                 if not announcement:
                     self.emit("request", text)
-                answer = announcement or self.agent.ask(text, ev, spoken=samples is not None)
+                answer = announcement or self.agent.ask(text, ev, steps=steps, spoken=samples is not None)
                 if ev.is_set():
                     return
                 self.emit("metric", ("total", (time.perf_counter() - started) * 1000))

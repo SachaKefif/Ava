@@ -50,6 +50,7 @@ class Result:
     private: bool = False
 
     data: dict | None = None
+    context: dict | None = None
 
     def observation(self):
 
@@ -72,6 +73,8 @@ class Result:
             if self.code == "failed" and self.name in {
                 "inspecter_interface",
                 "agir_controle",
+                "saisir",
+                "raccourci",
                 "fenetre",
                 "fermer",
             }:
@@ -205,11 +208,24 @@ class Registry:
 
             preview = args.copy()
             binding = None
-            if name in {"inspecter_interface", "observer_image", "fenetre", "fermer"}:
+            if name in {
+                "inspecter_interface",
+                "observer_image",
+                "fenetre",
+                "fermer",
+                "saisir",
+                "raccourci",
+            }:
                 binding = window_target(name, args)
                 if not self.policy.visible(binding["hwnd"]):
                     raise PermissionError("Hors périmètre.")
                 preview.update(binding)
+                if name in {"saisir", "raccourci"}:
+                    from .tools import editing
+
+                    preview = bounded(
+                        lambda: editing.preview(binding, args), self.policy.cfg.tool_timeout, cancel
+                    )
             if name == "web":
                 from .permissions import normal
                 from .tools.files import website
@@ -263,6 +279,11 @@ class Registry:
                 code=verify_dispatch(name, args),
                 private=tool.private,
                 data=evidence.data or None,
+                context={
+                    k: v for k, v in args.items() if k in {"action", "info", "valeur", "nom", "lecteur"}
+                }
+                if name in {"media", "volume", "luminosite", "ouvrir_application", "fenetre", "systeme"}
+                else None,
             )
         except Cancelled:
             raise

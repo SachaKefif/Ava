@@ -24,7 +24,7 @@ def wait_for(predicate, checkpoint, seconds=1.0):
 def verify_dispatch(name, args):
     # These adapters only acknowledge dispatch, not the state of the
     # destination. Do not feed a successful completion back to the planner.
-    if name in {"web", "recherche_web", "spotify", "ouvrir_fichier", "alimentation"}:
+    if name in {"web", "recherche_web", "recherche_catalogue_musical", "ouvrir_fichier", "alimentation"}:
         return "submitted"
     return "ok"
 
@@ -36,7 +36,11 @@ def window_target(name, args):
     from .permissions import sensitive
     from .tools import windows
 
-    target = args["application"] if name in {"inspecter_interface", "observer_image"} else args["nom"]
+    target = (
+        args["application"]
+        if name in {"inspecter_interface", "observer_image", "saisir", "raccourci"}
+        else args["nom"]
+    )
     h = windows.find_window(target)
     pid = windows.apps.window_pid(h)
     title = win32gui.GetWindowText(h)

@@ -34,7 +34,14 @@ async def session_action(action, lecteur="", resolve_only=False):
     if action == "info":
         meta = await session.try_get_media_properties_async()
         state = session.get_playback_info().playback_status.name
-        status = {"PLAYING": "en lecture", "PAUSED": "en pause", "STOPPED": "arrêté"}.get(state, state)
+        status = {
+            "PLAYING": "en lecture",
+            "PAUSED": "en pause",
+            "STOPPED": "arrêté",
+            "CHANGING": "transition",
+            "OPENED": "ouvert",
+            "CLOSED": "fermé",
+        }.get(state, "état inconnu")
         return f"{meta.title or 'Titre inconnu'} — {meta.artist or 'artiste inconnu'}, {status}."
     method = {"pause": "pause", "play": "play", "next": "skip_next", "previous": "skip_previous"}[action]
     before = await session.try_get_media_properties_async() if action in ("next", "previous") else None
@@ -76,7 +83,7 @@ def install(reg):
 
     @reg.tool()
     def media(action: Literal["play", "pause", "next", "previous", "info"], lecteur: str | None = None):
-        """Lecture en cours, y compris Spotify. next change de morceau, previous revient au précédent, play reprend, pause suspend, info lit le titre et l’artiste. Omettre lecteur sauf si le lecteur est nommé."""
+        """Transport du lecteur actif. next avance d’une piste, previous recule d’une piste, play reprend la lecture, pause l’interrompt en conservant la position, info lit le titre et l’artiste. Omettre lecteur sauf si le lecteur est nommé."""
         nonlocal recent
         result = asyncio.run(session_action(action, lecteur))
         if action != "info":
@@ -84,14 +91,14 @@ def install(reg):
         return result
 
     @reg.tool()
-    def spotify(recherche: Text):
+    def recherche_catalogue_musical(recherche: Text):
         """Afficher les résultats d'une recherche Spotify sans démarrer la lecture."""
         os.startfile("spotify:search:" + quote(recherche, safe=""))
         return "Recherche transmise à Spotify."
 
     @reg.tool()
     def volume(action: Literal["get", "set", "up", "down", "mute", "unmute"] = "get", valeur: Percent = 10):
-        """Volume principal. get lit sans modifier. set fixe le pourcentage, up/down modifient de valeur points, mute/unmute coupent ou rétablissent le son."""
+        """Niveau sonore du système, indépendant de la lecture. get mesure le niveau et la sourdine, set fixe un pourcentage, up augmente et down diminue de valeur points. mute désactive la sortie, unmute la réactive. Aucun effet sur la progression du morceau."""
         pythoncom.CoInitialize()
         try:
             from pycaw.pycaw import AudioUtilities

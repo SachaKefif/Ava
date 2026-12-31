@@ -36,7 +36,9 @@ class Policy:
 
         if not request.strip():
             raise PermissionError("Objectif absent.")
-        if name in {"memoriser", "rappel", "presse_papiers"} and sensitive(str(args)):
+        if name == "saisir" and any(unicodedata.category(c) in {"Cf", "Cc"} for c in args.get("texte", "")):
+            raise PermissionError("La saisie doit tenir sur une seule ligne.")
+        if name in {"memoriser", "rappel", "presse_papiers", "saisir"} and sensitive(str(args)):
             raise PermissionError("Données potentiellement sensibles.")
         if routine and name in {"capture", "presse_papiers", "memoriser", "oublier"}:
             raise PermissionError("Action directe uniquement.")
@@ -83,6 +85,13 @@ def confirmation_text(name, args):
         return " ".join("".join(c for c in text if unicodedata.category(c) != "Cf").split())
 
     title = value("titre") or value("nom") or value("application")
+    if name == "saisir":
+        verb = "Remplacer le contenu" if args.get("remplacer") else "Compléter le contenu"
+        return f"{verb} de « {value('champ')} » dans {title} avec « {value('texte')} » ?"
+    if name == "raccourci":
+        return f"Appliquer {value('touches')} au champ « {value('champ')} » dans {title} ?"
+    if name == "creer_onglet":
+        return "Créer un nouvel onglet dans le navigateur ?"
     if name == "rediger_courriel":
         verb = "Envoyer" if value("action") == "envoyer" else "Enregistrer un brouillon"
         return f"{verb} depuis {value('compte')} pour {value('destinataire')} ?\nObjet · {value('objet')}\n\n{args['texte']}"
@@ -108,6 +117,9 @@ def confirmation_text(name, args):
             "cliquer": "Cliquer sur",
             "developper": "Développer",
             "replier": "Replier",
+            "tout_selectionner": "Sélectionner tout le texte de",
+            "debut_texte": "Placer le curseur au début de",
+            "fin_texte": "Placer le curseur à la fin de",
         }.get(value("action"), "Envoyer la flèche " + value("action") + " à")
         return f"{verb} « {value('controle') or value('type')} » dans {value('application')} ({value('fenetre')}) ?"
     if name == "presse_papiers":
@@ -150,7 +162,7 @@ def confirmation_text(name, args):
         "capture": "Enregistrer une capture de l’écran sur ce PC ?",
         "web": f"Ouvrir {value('destination') or value('adresse')} dans le navigateur ?",
         "recherche_web": f"Rechercher « {value('termes')} » sur Internet ?",
-        "spotify": f"Rechercher « {value('recherche')} » sur Spotify ?",
+        "recherche_catalogue_musical": f"Rechercher « {value('recherche')} » sur Spotify ?",
         "deplacer": f"Déplacer « {value('source')} » vers « {value('destination')} » ?",
         "ouvrir_fichier": f"Ouvrir « {value('chemin')} » ?",
         "creer_dossier": f"Créer le dossier « {value('chemin')} » ?",
