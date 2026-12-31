@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -101,6 +102,7 @@ def confirm(parent, title, body):
 
 class Preferences(QDialog):
     models = Signal(list)
+    connected = Signal(str)
 
     def __init__(self, c):
         super().__init__(None, Qt.Dialog | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -216,6 +218,7 @@ class Preferences(QDialog):
                     ("Micro et réglages", "Clic droit sur l’icône"),
                 ]:
                     form.addRow(action, label(how, "sub"))
+        self.services_tab()
         self.memory_tab()
         self.routine_tab()
         self.logs = QPlainTextEdit()
@@ -592,6 +595,93 @@ class Preferences(QDialog):
             self.accept()
         except Exception as e:
             QMessageBox.warning(self, "Réglages", str(e)[:400])
+
+    def services_tab(self):
+        from ..integrations import SERVICES
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(label("Services facultatifs", "head"))
+        note = label(
+            "Utilisez un fichier OAuth Google pour application de bureau. Activez les API choisies dans Google Cloud. "
+            "Les accès sont conservés par Windows. Chaque lecture, envoi ou modification demande votre accord.",
+            "sub",
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.service_buttons = {}
+        self.oauth_cancel = threading.Event()
+        self.finished.connect(lambda: self.oauth_cancel.set())
+        self.connected.connect(self.service_result)
+        for service in SERVICES:
+            b = button("", lambda checked=False, s=service: self.toggle_service(s))
+            self.service_buttons[service] = b
+            layout.addLayout(row(label(service.title, "status"), b))
+        self.service_note = label("", "sub")
+        self.service_note.setWordWrap(True)
+        layout.addWidget(self.service_note)
+        layout.addStretch()
+        self.tabs.addTab(page, "Services")
+        self.update_services()
+
+    def update_services(self):
+        for service, b in self.service_buttons.items():
+            account = service.account()
+            b.setText("Déconnecter · " + account if account else "Connecter")
+            b.setEnabled(True)
+
+    def toggle_service(self, service):
+        if self.c.busy.is_set():
+            self.service_note.setText("Attendez la fin de la demande.")
+            return
+        if service.account():
+            if confirm(
+                self,
+                "Déconnexion",
+                f"Retirer l’accès local à {service.title} ? Vous pouvez aussi le révoquer dans votre compte Google.",
+            ):
+                try:
+                    service.disconnect()
+                    self.service_result("")
+                except Exception:
+                    self.service_note.setText(
+                        "Déconnexion impossible. Vérifiez le Gestionnaire d’identifiants."
+                    )
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Client Google pour ordinateur", "", "Client OAuth (*.json)"
+        )
+        if not path:
+            return
+        for b in self.service_buttons.values():
+            b.setEnabled(False)
+        self.service_note.setText(
+            "Terminez la connexion dans votre navigateur. Gardez cette fenêtre ouverte."
+        )
+
+        def authorize():
+            try:
+                service.connect(path, self.oauth_cancel)
+                message = ""
+            except Failure as exc:
+                message = str(exc)
+            except Exception:
+                message = "Connexion impossible. Vérifiez votre client OAuth et les accès Google."
+            if not self.oauth_cancel.is_set():
+                self.connected.emit(message)
+
+        threading.Thread(target=authorize, daemon=True).start()
+
+    def service_result(self, message):
+        if not message:
+            if self.c.busy.is_set():
+                QTimer.singleShot(500, lambda: self.service_result(message))
+                return
+            from ..runtime import build
+
+            self.c.agent = build(self.c.cfg, self.c.store, self.c.confirm, self.c.emit)
+        self.update_services()
+        self.service_note.setText(message or "Accès mis à jour.")
 
     def memory_tab(self):
         w = QWidget()

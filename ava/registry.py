@@ -78,6 +78,8 @@ class Result:
                 data["consigne"] = (
                     "Cible absente, ambiguë, expirée ou modifiée. Observer les fenêtres et réinspecter avec le titre exact."
                 )
+            if self.name == "suivre_lien" and self.code == "failed":
+                data["consigne"] = "D’abord lire page_web, puis choisir un titre de lien exact et unique."
             if self.name == "ouvrir_application" and self.code == "failed":
                 data["consigne"] = (
                     "Chercher le vrai nom avec applications(installees=true). Ne pas deviner."
@@ -220,6 +222,14 @@ class Registry:
                     lambda: self.prepare[name](args), self.policy.cfg.tool_timeout, cancel
                 )
                 args = tool.schema.model_validate(args).model_dump()
+            if name == "page_web":
+                from .tools.browser import page_preview
+
+                preview = page_preview(self, scope)
+            if name == "suivre_lien":
+                from .tools.browser import link_preview
+
+                preview = link_preview(scope, args)
             if name == "agir_controle":
                 from .tools.accessibility import describe
 
@@ -280,7 +290,7 @@ class Registry:
             result = Result(
                 name,
                 False,
-                "Paramètres invalides : " + fields,
+                "Certaines précisions manquent ou sont incorrectes.",
                 "invalid " + fields,
                 data={"erreurs": errors},
             )
@@ -292,10 +302,8 @@ class Registry:
             result = Result(name, False, str(e), "unverified", private=tool.private)
         except Failure as e:
             result = Result(name, False, str(e), "failed")
-        except Exception as exc:
-            code = getattr(exc, "winerror", None) or getattr(exc, "hresult", None)
-            reason = type(exc).__name__ + (f" {code}" if code else "")
-            result = Result(name, False, f"{name} indisponible ({reason}).", "error")
+        except Exception:
+            result = Result(name, False, "Cette opération est momentanément indisponible.", "error")
         result.private |= self.tools[name].private
         result.ms = (time.perf_counter() - started) * 1000
         return result

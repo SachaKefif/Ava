@@ -23,6 +23,7 @@ BLOCK = re.compile(
 )
 PATTERNS = {"activer": "Invoke", "basculer": "Toggle", "selectionner": "SelectionItem"}
 ROLES = {
+    50003: "liste déroulante",
     50020: "texte",
     50015: "curseur",
     50008: "liste",
@@ -92,7 +93,7 @@ def automation():
 
 
 def pattern(u, element, action):
-    kind = PATTERNS[action]
+    kind = "ExpandCollapse" if action in ("developper", "replier") else PATTERNS[action]
     obj = element.GetCurrentPattern(getattr(u, "UIA_" + kind + "PatternId"))
     if obj:
         return obj.QueryInterface(getattr(u, "IUIAutomation" + kind + "Pattern"))
@@ -131,7 +132,15 @@ def controls(u, api, identity_tuple, check):
         patterns = {k: pattern(u, element, k) for k in PATTERNS}
         actions = [k for k, v in patterns.items() if v]
         state = ""
-        if patterns["basculer"]:
+        expand = (
+            pattern(u, element, "developper")
+            if role in {"arbre", "menu", "liste déroulante", "élément"}
+            else None
+        )
+        if expand and (position := expand.CurrentExpandCollapseState) in (0, 1, 2):
+            actions.append("developper" if position == 0 else "replier")
+            state = "replié" if position == 0 else "développé"
+        elif patterns["basculer"]:
             state = ("décoché", "coché", "mixte")[patterns["basculer"].CurrentToggleState]
         elif patterns["selectionner"]:
             state = "sélectionné" if patterns["selectionner"].CurrentIsSelected else "non sélectionné"
@@ -188,6 +197,15 @@ def describe(scope, args):
 
 
 def dispatch(u, element, t, action):
+    if action in ("developper", "replier"):
+        control = pattern(u, element, action)
+        if not control:
+            raise Failure("Déploiement indisponible.")
+        if action == "developper":
+            control.Expand()
+        else:
+            control.Collapse()
+        return
     if action in PATTERNS:
         control = pattern(u, element, action)
         if not control:
@@ -293,7 +311,16 @@ def install(reg):
             str, Field(pattern=r"^[a-f0-9]{8}$", description="Référence exacte de la dernière inspection")
         ],
         action: Literal[
-            "activer", "basculer", "selectionner", "cliquer", "gauche", "droite", "haut", "bas"
+            "activer",
+            "basculer",
+            "selectionner",
+            "cliquer",
+            "gauche",
+            "droite",
+            "haut",
+            "bas",
+            "developper",
+            "replier",
         ],
     ):
         """Une action proposée par le contrôle observé. basculer inverse une case, activer invoque un bouton. Clic ou flèche seulement si proposés. Retourne le nouvel état. Confirmation requise."""

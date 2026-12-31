@@ -1,5 +1,27 @@
 # Ava en usage quotidien
 
+## Bureau, navigateur et services du 31 décembre 2026
+
+Windows 11 et Qwen2.5 7B inchangés. Les tests ci-dessous utilisent des demandes écrites en français. Les durées incluent l’inférence locale et les contrôles après action, hors dictée et temps de décision humaine. La température du banc est fixée à zéro.
+
+| Objectif | Vérification sur le bureau | Durée |
+|---|---|---:|
+| Sélectionner un onglet et consulter l’heure | Titre de la fenêtre Chrome et lecture de l’horloge | 4,28 s |
+| Basculer vers un autre onglet et lire la page | Nouveau titre et texte provenant de la page | 2,31 s |
+| Suivre un lien nommé | Adresse relue et titre de la destination | 2,34 s |
+| Fermer uniquement l’onglet ciblé | Disparition de sa référence, autre onglet toujours ouvert | 2,50 s |
+| Démarrer la Table des caractères et lire la RAM | Exécutable Windows et mesure mémoire | 3,97 s |
+| Réduire cette application | État réduit de la fenêtre | 1,23 s |
+| Fermer cette application | Disparition de la fenêtre créée | 1,05 s |
+
+Les sept objectifs ont abouti lors de la dernière passe de `python -m scripts.check_desktop`. Le script utilise Chrome installé, un profil temporaire distinct et des pages de test en boucle locale. Il empêche la suspension du rendu des fenêtres recouvertes pour ce test uniquement. Lors d’essais sans ces options, l’accès au contenu a été intermittent, y compris après activation de l’onglet. La consultation de pages et le suivi de liens dépendent donc du navigateur et de la visibilité de son contenu. Les onglets de l’utilisateur, les sites authentifiés et les autres navigateurs n’ont pas servi au test. L’application livrée ne modifie aucun paramètre du navigateur.
+
+Le catalogue a résolu 43 entrées dont la cible est un chemin local enregistré par Windows, auparavant écartées à cause du séparateur de chemin. Ce nombre ne représente pas autant de lancements vérifiés. La Table des caractères a été identifiée par son exécutable sans alias défini dans Ava. Les contrôles natifs de la fenêtre de test ont également réagi à l’invocation d’un bouton et au passage d’un curseur de 4 à 5. Les dix commandes de `scripts.check_playback` ont réussi sur un lecteur isolé, médiane 1,12 s.
+
+Pour reproduire les 162 tests, définir `$env:AVA_LIVE_LLM='1'` puis lancer `python -m pytest -q` dans l’environnement du projet. Sans cette variable, le scénario qui nécessite Ollama est ignoré. Le scénario utilise Qwen, l’agent complet et la batterie réelle du PC. Il lit un extrait de mail, crée un événement de 45 minutes le lendemain à 16 h 30 et vérifie la batterie. Les réponses HTTP de Gmail et Google Agenda sont simulées dans ce test. Les tests ont validé le retour local OAuth et le rejet d’un mauvais état, ainsi que l’écriture, la lecture et la suppression d’une entrée temporaire dans le Gestionnaire d’identifiants Windows. L’autorisation depuis un véritable compte Google, la livraison de mails et la synchronisation de calendrier restent à vérifier. Aucun message réel envoyé.
+
+Le diagnostic `Ava.exe --check` est sorti avec le code 0. Les 40 modules Ava du paquet correspondaient aux sources. La présence des outils du navigateur et des réglages de connexion, les dates françaises, le rendu et la demande écrite de l’heure ont été vérifiés. Pour les deux essais synthétiques, le réveil a fonctionné. Avec Whisper Base du diagnostic, la question sur l’heure a donné « Quelle aurait-il ? ». Un essai complémentaire à partir des sources, avec Whisper Small sur CPU selon les réglages du poste, a produit « Quelle heure est-il ? » et « Ouvres Spotify. ». Aucun test avec une personne parlant dans le micro. Au redémarrage, la capture intégrée à 16 kHz était active sans Bluetooth.
+
 ## Réveil, choix d’outil et autorisations du 30 décembre 2026
 
 Le poste utilise Qwen2.5 7B et, pour la dictée sur CPU, Whisper Small. Les résultats du [test de réveil](WAKE_WORD.md) et du [contrôle de capture Realtek](MICROPHONE.md) couvrent des étapes différentes.

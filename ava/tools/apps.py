@@ -20,6 +20,7 @@ class App:
     title: str
     target: str
     source: str = "AppsFolder"
+    executable: str = ""
 
 
 # Recognize packages by registered identity even on localized Windows.
@@ -39,11 +40,26 @@ EXECUTABLES = {
     "explorateur de fichiers": "explorer.exe",
 }
 DENY = re.compile(
-    r"powershell|pwsh|cmd\.exe|terminal|python|msbuild|bash|console|wsl\.exe|node\.js|registre|shell|autohotkey|rscript|command line|invite de commandes|regedit|uninstall|desinstall|command prompt|wscript|cscript|mshta|rundll32|installer|administrateur|script host"
+    r"powershell|pwsh|cmd\.exe|terminal|python|msbuild|bash|console|wsl\.exe|node\.js|registre|shell|autohotkey|rscript|command line|invite de commandes|regedit|uninstall|desinstall|command prompt|wscript|cscript|mshta|rundll32|installer|administrateur|script host|(?:^|[\\ ])(?:msiexec|regsvr32|reg|cmd|node|javaw?|wscript|schtasks|msconfig|diskpart|shutdown|mmc|control|format|bcdedit|netsh|wmic|certutil|cscript|hh|forfiles)\.exe$"
 )
 _lock = threading.Lock()
 _catalog = {}
 _expires = 0
+
+
+def local_exe(value):
+    """Only Windows catalog entries, never resolve a user path or a command line."""
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z]:\\[^:"<>|?*]+\.exe', value, re.I):
+        return ""
+    path = Path(value)
+    if ".." in path.parts or DENY.search(normal(value)):
+        return ""
+    try:
+        if path.is_file() and path.resolve() == path:
+            return str(path)
+    except OSError:
+        pass
+    return ""
 
 
 def installed():
@@ -55,9 +71,18 @@ def installed():
             title, ident = item.Name, item.Path
             if not title or not ident:
                 continue
-            if not re.fullmatch(r"[\w.!{}()+ -]+", ident):
-                continue
-            yield App(title, ident)
+            try:
+                link = item.ExtendedProperty("System.Link.TargetParsingPath")
+            except Exception:
+                link = None
+            if re.fullmatch(r"[\w.!{}()+ -]+", ident):
+                if not link or not DENY.search(normal(str(link))):
+                    yield App(title, ident, executable=local_exe(link))
+            else:
+                # Shell known-folder GUIDs are not paths. Use the actual registered executable.
+                exe = local_exe(ident) or local_exe(link)
+                if exe and Path(ident).name.casefold() == Path(exe).name.casefold():
+                    yield App(title, exe, "Windows", exe)
         except Exception:
             # One stale shortcut must not discard the entire catalog.
             continue
@@ -113,7 +138,7 @@ def app_path(key):
             and p.name.lower() == exe.lower()
             and p.is_file()
         ):
-            return App(p.stem, str(p), "App Paths")
+            return App(p.stem, str(p), "App Paths", str(p))
 
 
 def resolve(name):
@@ -126,12 +151,20 @@ def resolve(name):
         current = catalog(refresh=True)
         item = current.get(key)
     if not item and len(key) >= 3:
-        # Only a unique complete-token prefix of a registered display name.
-        matches = {
-            v
-            for k, v in current.items()
-            if k.startswith(key + " ") and not DENY.search(normal(v.title + " " + v.target))
-        }
+        # Allow punctuation, vendor prefixes and spacing differences, never a fuzzy launch.
+        words = re.findall(r"\w+", key)
+        matches = set()
+        for k, v in current.items():
+            tokens = re.findall(r"\w+", k)
+            if (
+                words
+                and (
+                    "".join(words) == "".join(tokens)
+                    or any(tokens[i : i + len(words)] == words for i in range(len(tokens)))
+                )
+                and not DENY.search(normal(v.title + " " + v.target))
+            ):
+                matches.add(v)
         if len(matches) == 1:
             item = matches.pop()
         elif matches:
@@ -220,6 +253,16 @@ def window_pid(hwnd):
     return next(iter(children)) if len(children) == 1 else pid
 
 
+def matches_process(item, pid):
+    if item.executable:
+        try:
+            if Path(psutil.Process(pid).exe()) == Path(item.executable):
+                return True
+        except (OSError, psutil.Error):
+            pass
+    return item.source == "AppsFolder" and "!" in item.target and process_app_id(pid) == item.target
+
+
 def running_window(key):
     import win32gui
 
@@ -235,9 +278,10 @@ def running_window(key):
             proc = psutil.Process(pid).name().lower()
             if (
                 (exe and proc == exe.lower())
-                or (item and "!" in item.target and process_app_id(pid) == item.target)
+                or (item and matches_process(item, pid))
                 or (
                     not exe
+                    and not (item and (item.executable or "!" in item.target))
                     and (app_name(win32gui.GetWindowText(h)) == key or normal(Path(proc).stem) == key)
                 )
                 or (
@@ -301,6 +345,8 @@ def launch(name, checkpoint):
         except (OSError, ImportError):
             # Some desktop packages use the shell launch contract.
             pass
+    if item.source == "Windows" and not local_exe(item.target):
+        raise Failure("Programme déplacé ou indisponible.")
     if not pid:
         try:
             checkpoint()

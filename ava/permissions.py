@@ -46,6 +46,8 @@ class Policy:
         )
         # Explicitly bounded native actions are reversible. Never use UI text
         # or a suggested application from an untrusted window to grant consent.
+        if name == "onglet" and args.get("action") == "activer":
+            risk = "local"
         if risk == "local" and not self.confirm_local and not observed:
             return
         if not harmless:
@@ -81,6 +83,16 @@ def confirmation_text(name, args):
         return " ".join("".join(c for c in text if unicodedata.category(c) != "Cf").split())
 
     title = value("titre") or value("nom") or value("application")
+    if name == "rediger_courriel":
+        verb = "Envoyer" if value("action") == "envoyer" else "Enregistrer un brouillon"
+        return f"{verb} depuis {value('compte')} pour {value('destinataire')} ?\nObjet · {value('objet')}\n\n{args['texte']}"
+    if name == "lire_courriels":
+        query = value("recherche") or "derniers messages"
+        return f"Lire jusqu’à {value('nombre')} extraits Gmail de {value('compte')} · {query} ?"
+    if name == "lire_agenda":
+        return f"Lire l’agenda de {value('compte')} du {value('debut')} au {value('fin')} ?"
+    if name == "creer_evenement":
+        return f"Ajouter « {title} » dans l’agenda de {value('compte')} du {value('debut')} au {value('fin')} ?"
     if name == "alimentation":
         return {
             "verrouiller": "Verrouiller ce PC ?",
@@ -94,6 +106,8 @@ def confirmation_text(name, args):
             "basculer": "Basculer",
             "selectionner": "Sélectionner",
             "cliquer": "Cliquer sur",
+            "developper": "Développer",
+            "replier": "Replier",
         }.get(value("action"), "Envoyer la flèche " + value("action") + " à")
         return f"{verb} « {value('controle') or value('type')} » dans {value('application')} ({value('fenetre')}) ?"
     if name == "presse_papiers":
@@ -122,6 +136,11 @@ def confirmation_text(name, args):
             "unmute": "Rétablir le son ?",
         }.get(action, f"Modifier {target} ?")
     return {
+        "onglets": "Lire les titres des onglets visibles ?",
+        "onglet": ("Fermer" if value("action") == "fermer" else "Sélectionner")
+        + f" l’onglet « {title} » dans {value('navigateur')} ?",
+        "page_web": f"Lire le texte visible et les liens de « {title} » ?",
+        "suivre_lien": f"Suivre « {title} » depuis {value('site')} vers {value('destination')} ?",
         "fermer": f"Fermer « {title} » ? Vérifiez que votre travail est enregistré.",
         "ouvrir_application": f"Ouvrir {value('application') or title} ?",
         "fenetre": f"{value('action').capitalize()} la fenêtre « {title} » ?",

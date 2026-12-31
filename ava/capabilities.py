@@ -10,6 +10,7 @@ class Capability:
     effect: str
     limit: str
     risk: str
+    remote: bool = False
 
     @property
     def observes(self):
@@ -29,7 +30,7 @@ CATALOG = dict(
             "UI Automation, 20 éléments par vue, références locales temporaires",
             [
                 ("observer_bureau", "fenêtres visibles, nom de la fenêtre active", "lecture privée"),
-                ("inspecter_interface", "contrôles et états accessibles", "lecture privée"),
+                ("inspecter_interface", "boutons et états internes à une fenêtre", "lecture privée"),
                 ("agir_controle", "interaction par référence puis relecture", "interaction"),
             ],
         ),
@@ -40,7 +41,11 @@ CATALOG = dict(
             [
                 ("applications", "inventaire ouvert ou installé", "lecture"),
                 ("ouvrir_application", "lancer un programme ou un jeu installé", "local"),
-                ("fenetre", "premier plan ou taille", "local"),
+                (
+                    "fenetre",
+                    "fenêtres Windows : activer, réduire, minimiser ou agrandir une fenêtre",
+                    "local",
+                ),
                 ("fermer", "fermeture de programme ou de jeu", "sensible"),
             ],
         ),
@@ -49,7 +54,7 @@ CATALOG = dict(
             "matériel disponible",
             "prise en charge par le pilote",
             [
-                ("systeme", "date, heure et mesures matérielles", "lecture"),
+                ("systeme", "date, heure, batterie, mémoire RAM, CPU, GPU et disques", "lecture"),
                 ("alimentation", "alimentation ou verrouillage", "sensible"),
                 ("capture", "image de l’écran sur disque", "sensible"),
                 ("presse_papiers", "lecture ou copie de texte", "sensible"),
@@ -79,6 +84,17 @@ CATALOG = dict(
                 ("lister", "contenu du dossier", "lecture privée"),
                 ("chercher_fichiers", "recherche de fichiers", "lecture privée"),
                 ("ouvrir_fichier", "ouverture par Windows", "sensible"),
+            ],
+        ),
+        *group(
+            "navigateur",
+            "fenêtre de navigateur visible",
+            "contrôles accessibles uniquement",
+            [
+                ("onglets", "liste des onglets ouverts", "lecture privée"),
+                ("onglet", "sélection ou fermeture d’un onglet par titre", "sensible"),
+                ("page_web", "lecture de la page web active et de ses liens", "lecture privée"),
+                ("suivre_lien", "navigation par un lien de la page", "externe"),
             ],
         ),
         *group(

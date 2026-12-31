@@ -224,7 +224,9 @@ class Controller(QObject):
             if not self.private:
                 self.log.append("Ava   " + v[:600])
         elif k == "request":
-            if not sensitive(v) and not re.search(r"clipboard|presse[ -]?papier|copie|copy", normal(v)):
+            if not sensitive(v) and not re.search(
+                r"@|courriel|e-?mail|agenda|rendez-vous|clipboard|presse[ -]?papier|copie|copy", normal(v)
+            ):
                 self.log.append("Vous   " + v[:600])
         elif k == "mic_ready":
             self.ready = True

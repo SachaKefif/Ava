@@ -22,7 +22,19 @@ class Conversation:
     def record(self, text, results, reply):
         if any(
             r.name
-            in {"presse_papiers", "souvenirs", "memoriser", "oublier", "rappel", "rappels", "capture"}
+            in {
+                "page_web",
+                "suivre_lien",
+                "onglets",
+                "onglet",
+                "presse_papiers",
+                "souvenirs",
+                "memoriser",
+                "oublier",
+                "rappel",
+                "rappels",
+                "capture",
+            }
             for r in results
         ):
             return

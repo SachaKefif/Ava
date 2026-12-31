@@ -70,10 +70,8 @@ def find_window(name):
                 item = apps.resolve(name)
             except (Failure, PermissionError):
                 item = None
-            if item and "!" in item.target:
-                matches = [
-                    h for h, _, _ in available if apps.process_app_id(apps.window_pid(h)) == item.target
-                ]
+            if item:
+                matches = [h for h, _, _ in available if apps.matches_process(item, apps.window_pid(h))]
         finally:
             pythoncom.CoUninitialize()
     if len(matches) == 1:
@@ -150,7 +148,7 @@ def install(reg):
         offset = (page - 1) * 30
         shown = [n[:80] for n in names[offset : offset + 30]]
         return Evidence(
-            ", ".join(names) or "Aucune application trouvée.",
+            ", ".join(shown) or "Aucune application trouvée.",
             {"noms": shown, "total": len(names), "suite": offset + 30 < len(names)},
         )
 

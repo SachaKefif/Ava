@@ -19,6 +19,8 @@ def test_desktop(tmp_path):
     assert c.panel.mic.text() == "Micro coupé"
     prefs = Preferences(c)
     assert "Diagnostic" in [prefs.tabs.tabText(i) for i in range(prefs.tabs.count())]
+    assert "Services" in [prefs.tabs.tabText(i) for i in range(prefs.tabs.count())]
+    assert len(prefs.service_buttons) == 2
     assert prefs.fields["model"].currentText() == "qwen2.5:7b"
     from unittest.mock import Mock
 

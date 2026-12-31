@@ -9,7 +9,9 @@ from ..permissions import normal, sensitive
 
 
 def safe(text):
-    return not sensitive(text) and not re.search(r"clipboard|presse[ -]?papier|copie|copy", normal(text))
+    return not sensitive(text) and not re.search(
+        r"@|courriel|e-?mail|agenda|rendez-vous|clipboard|presse[ -]?papier|copie|copy", normal(text)
+    )
 
 
 class Trace:

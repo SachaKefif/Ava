@@ -56,7 +56,9 @@ httpcore==1.0.9
 httpcore2==2.18.4
     # via httpx2
 httpx==0.29.0
-    # via ollama
+    # via
+    #   -r requirements.in
+    #   ollama
 httpx2==2.18.4
     # via huggingface-hub
 huggingface-hub==2.8.0

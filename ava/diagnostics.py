@@ -65,6 +65,11 @@ def check(app):
             with automation() as (_, api):
                 record("uia", bool(api.GetRootElement()))
             record("registry", len(c.agent.reg.tools))
+            record("browser", {"onglet", "onglets", "page_web", "suivre_lien"} <= c.agent.reg.tools.keys())
+            record("service_settings", len(prefs.service_buttons) == 2)
+            from .integrations.google import day
+
+            record("calendar_dates", day("demain") > day("aujourd'hui"))
             for tool, args in [
                 ("volume", {}),
                 ("luminosite", {}),
